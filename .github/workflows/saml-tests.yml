@@ -1,0 +1,61 @@
+name: SAML tests
+
+on:
+  pull_request:
+  push:
+    branches: [development, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compatibility:
+    name: Compatibility (${{ matrix.target }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: net6.0
+            sdk: 6.0.x
+          - target: net7.0
+            sdk: 7.0.x
+          - target: net8.0
+            sdk: 8.0.x
+          - target: net9.0
+            sdk: 9.0.x
+          - target: net10.0
+            sdk: 10.0.x
+          - target: net11.0
+          - target: netstandard2.1
+          - target: net462
+            runner_variable: SAML_NET462_RUNNER
+          - target: net48
+            runner_variable: SAML_NET48_RUNNER
+
+    # Dedicated Windows runners can verify the original 4.x runtime on trusted branch pushes.
+    runs-on: ${{ github.event_name == 'push' && matrix.runner_variable && vars[matrix.runner_variable] || 'windows-2022' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            11.0.x
+            ${{ matrix.sdk }}
+      - name: Test SAML compatibility
+        shell: pwsh
+        env:
+          SAML_EXACT_FRAMEWORK: ${{ github.event_name == 'push' && matrix.runner_variable && vars[matrix.runner_variable] && matrix.target || '' }}
+        run: ./UnitTest/Test-Compatibility.ps1 -Target ${{ matrix.target }}
+
+  coverage:
+    name: Line coverage (75% per library)
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
+      - name: Run full test suites and check each library
+        shell: pwsh
+        run: ./UnitTest/Measure-Coverage.ps1

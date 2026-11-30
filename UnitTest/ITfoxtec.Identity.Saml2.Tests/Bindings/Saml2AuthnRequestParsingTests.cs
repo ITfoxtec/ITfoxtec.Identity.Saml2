@@ -1,7 +1,6 @@
 using ITfoxtec.Identity.Saml2.Http;
 using ITfoxtec.Identity.Saml2.Schemas;
 using ITfoxtec.Identity.Saml2.Schemas.Conditions;
-using ITfoxtec.Identity.Saml2.Tests.Cryptography;
 using System.Collections.Specialized;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
@@ -165,38 +164,6 @@ namespace ITfoxtec.Identity.Saml2.Tests.Bindings
             var proxy = conditions.Element(ns + "ProxyRestriction")!;
             Assert.Equal(1, (int)proxy.Attribute("Count")!);
             Assert.Equal("urn:test:proxy", proxy.Element(ns + "Audience")!.Value);
-        }
-
-        [Theory]
-        [InlineData(true)]
-        [InlineData(false)]
-        public void RedirectLoginRequiresSignatureWhenRequestedByIdentityProvider(bool signRequest)
-        {
-            using var certificate = TestCertificates.CreateRsa();
-            var sp = new Saml2Configuration
-            {
-                Issuer = "urn:test:sp",
-                SingleSignOnDestination = new Uri("https://idp.example.test/login"),
-                SigningCertificate = certificate,
-                SignAuthnRequest = signRequest
-            };
-            var idp = new Saml2Configuration { AllowedIssuer = sp.Issuer, SignAuthnRequest = true, CertificateValidationMode = X509CertificateValidationMode.None };
-            idp.SignatureValidationCertificates.Add(certificate);
-            var login = new Saml2AuthnRequest(sp);
-            var query = new Saml2RedirectBinding().Bind(login).RedirectLocation.Query;
-            var http = new HttpRequest { Method = "GET", QueryString = query, Query = System.Web.HttpUtility.ParseQueryString(query) };
-            var received = new Saml2AuthnRequest(idp);
-            if (signRequest)
-            {
-                new Saml2RedirectBinding().Unbind(http, received);
-                Assert.Equal(login.IdAsString, received.IdAsString);
-                Assert.Equal(sp.Issuer, received.Issuer);
-            }
-            else
-            {
-                var error = Assert.Throws<Saml2BindingException>(() => new Saml2RedirectBinding().Unbind(http, received));
-                Assert.Contains("Signature", error.Message);
-            }
         }
 
         private static Saml2AuthnRequest ReadRequest(string xml)

@@ -17,6 +17,10 @@ Automated coverage lives in `UnitTest/` and should be extended for behavior-chan
 
 Maintain at least 75% executable line coverage in **each** shipping library. Measure core and MVC Core on .NET 11 and classic MVC on .NET Framework 4.8. Prioritise signed login and logout, session handling, binding and artifact validation, and partner metadata. Cover successful exchanges and rejection paths through public APIs. From the repository root on Windows, run `./UnitTest/Measure-Coverage.ps1` to execute both test projects and check the threshold for each library.
 
+The SAML tests workflow runs compatibility checks on pull requests and pushes to `development` and `main`. Run a matrix entry locally with PowerShell 7, for example `./UnitTest/Test-Compatibility.ps1 -Target net6.0`. Install the corresponding ASP.NET Core runtime for modern .NET targets. The `netstandard2.1` entry loads a locally packed core library in a .NET 11 test host. Add a compatibility entry when adding a shipping target.
+
+On hosted Windows runners, the `net462` and `net48` tests load the matching package assemblies on the installed .NET Framework 4.x runtime. For exact-runtime checks on branch pushes, the optional repository variables `SAML_NET462_RUNNER` and `SAML_NET48_RUNNER` select dedicated Windows runner labels with the corresponding Framework version. The tests verify the installed Framework release on these runners.
+
 ## Security & Configuration Tips
 Do not commit secrets or real certificates. Sample apps should load configuration via environment variables, `dotnet user-secrets`, or Azure Key Vault, matching the `TestWebAppCoreAzureKeyVault` example. When sharing traces, sanitize assertions, entity IDs, and thumbprints. Validate new bindings against trusted IdPs (Azure AD, AD FS, NemLog-in) before merging to avoid regressions for both SP and IdP consumers.
 

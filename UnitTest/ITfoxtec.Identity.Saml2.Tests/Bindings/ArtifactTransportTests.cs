@@ -1,7 +1,7 @@
 using ITfoxtec.Identity.Saml2.Http;
 using System.Security.Cryptography;
 using System.Text;
-using System.Web;
+using HttpUtility = System.Web.HttpUtility;
 
 namespace ITfoxtec.Identity.Saml2.Tests.Bindings
 {
@@ -21,8 +21,9 @@ namespace ITfoxtec.Identity.Saml2.Tests.Bindings
             var query = HttpUtility.ParseQueryString(outgoing.RedirectLocation.Query);
             var bytes = Convert.FromBase64String(query["SAMLart"]!);
             Assert.Equal(44, bytes.Length);
-            Assert.Equal(new byte[] { 0, 4, 2, 1 }, bytes[..4]);
-            Assert.Equal(SHA1.HashData(Encoding.UTF8.GetBytes(Issuer)), bytes[4..24]);
+            Assert.Equal(new byte[] { 0, 4, 2, 1 }, bytes.Take(4));
+            using var sha1 = SHA1.Create();
+            Assert.Equal(sha1.ComputeHash(Encoding.UTF8.GetBytes(Issuer)), bytes.Skip(4).Take(20));
             var second = new Saml2ArtifactResolve(sender);
             new Saml2ArtifactBinding().Bind(second);
             Assert.NotEqual(resolve.Artifact, second.Artifact);

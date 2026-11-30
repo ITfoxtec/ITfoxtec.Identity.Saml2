@@ -6,11 +6,11 @@ using ITfoxtec.Identity.Saml2.Tests.Cryptography;
 using System.Security.Claims;
 using System.Security.Cryptography.X509Certificates;
 using System.ServiceModel.Security;
-using System.Web;
+using HttpUtility = System.Web.HttpUtility;
 
 namespace ITfoxtec.Identity.Saml2.Tests.Bindings
 {
-    public class RedirectLogoutTests
+    public class Saml2RedirectBindingTests
     {
         private static readonly Uri Logout = new Uri("https://idp.example.test/logout?tenant=example");
 
@@ -84,6 +84,37 @@ namespace ITfoxtec.Identity.Saml2.Tests.Bindings
             var principal = new ClaimsPrincipal(new ClaimsIdentity(new[] { new Claim(ClaimTypes.Name, "display name") }, "saml"));
             var error = Assert.Throws<InvalidOperationException>(() => new Saml2LogoutRequest(new Saml2Configuration(), principal));
             Assert.Contains(Saml2ClaimTypes.NameId, error.Message);
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void RedirectLoginRequiresSignatureWhenRequestedByIdentityProvider(bool signRequest)
+        {
+            using var certificate = TestCertificates.CreateRsa();
+            var sp = new Saml2Configuration
+            {
+                Issuer = "urn:test:sp",
+                SingleSignOnDestination = new Uri("https://idp.example.test/login"),
+                SigningCertificate = certificate,
+                SignAuthnRequest = signRequest
+            };
+            var idp = new Saml2Configuration { AllowedIssuer = sp.Issuer, SignAuthnRequest = true, CertificateValidationMode = X509CertificateValidationMode.None };
+            idp.SignatureValidationCertificates.Add(certificate);
+            var login = new Saml2AuthnRequest(sp);
+            var http = Get(new Saml2RedirectBinding().Bind(login).RedirectLocation);
+            var received = new Saml2AuthnRequest(idp);
+            if (signRequest)
+            {
+                new Saml2RedirectBinding().Unbind(http, received);
+                Assert.Equal(login.IdAsString, received.IdAsString);
+                Assert.Equal(sp.Issuer, received.Issuer);
+            }
+            else
+            {
+                var error = Assert.Throws<Saml2BindingException>(() => new Saml2RedirectBinding().Unbind(http, received));
+                Assert.Contains("Signature", error.Message);
+            }
         }
 
         private static Saml2Configuration Receiver(X509Certificate2 certificate, string issuer)
