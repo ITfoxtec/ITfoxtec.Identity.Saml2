@@ -1,0 +1,134 @@
+using System;
+using System.Collections.Specialized;
+using System.IO;
+using System.Security.Claims;
+using System.Text;
+using System.Threading;
+using System.Web;
+using System.Web.Mvc;
+using System.Xml.Linq;
+using ITfoxtec.Identity.Saml2.Schemas;
+using ITfoxtec.Identity.Saml2.Schemas.Metadata;
+using Xunit;
+
+namespace ITfoxtec.Identity.Saml2.Mvc.Tests
+{
+    public class MvcBindingTests
+    {
+        private static readonly Uri Endpoint = new Uri("https://sp.example.test/saml");
+
+        [Theory]
+        [InlineData("GET", "?SAMLRequest=request", typeof(Saml2RedirectBinding))]
+        [InlineData("GET", "?SAMLart=artifact", typeof(Saml2ArtifactBinding))]
+        [InlineData("POST", "?RelayState=state", typeof(Saml2PostBinding))]
+        public void RequestAdapterPreservesTransportAndSelectsBinding(string method, string query, Type bindingType)
+        {
+            var request = new WebRequest(method, query);
+            request.Form.Add("SAMLResponse", "response");
+            var result = request.ToGenericHttpRequest(validate: true);
+
+            Assert.IsType(bindingType, result.Binding);
+            Assert.Equal(method, result.Method);
+            Assert.Equal(query, result.QueryString);
+            Assert.Equal(request.QueryString.ToString(), result.Query.ToString());
+            Assert.Equal(method == "POST" ? "response" : null, result.Form?["SAMLResponse"]);
+        }
+
+        [Theory]
+        [InlineData(0)]
+        [InlineData(1)]
+        public void SoapBodySizeLimitIsInclusive(int excess)
+        {
+            var body = new string('x', Saml2Constants.RequestResponseMaxLength + excess);
+            var request = new WebRequest("POST", "", body);
+            if (excess == 0)
+            {
+                Assert.Equal(body, request.ToGenericHttpRequest(readBodyAsString: true, validate: true).Body);
+            }
+            else
+            {
+                Assert.Throws<Saml2RequestException>(() => request.ToGenericHttpRequest(readBodyAsString: true, validate: true));
+            }
+        }
+
+        [Fact]
+        public void ActionResultsReturnBoundRedirectAndPostMessages()
+        {
+            var config = new Saml2Configuration { Issuer = "urn:test:sp", SingleSignOnDestination = Endpoint };
+            var login = new Saml2AuthnRequest(config);
+            var redirect = new Saml2RedirectBinding().Bind(login);
+            var redirectResult = Assert.IsType<RedirectResult>(redirect.ToActionResult());
+            Assert.Equal(redirect.RedirectLocation.OriginalString, redirectResult.Url);
+            Assert.False(redirectResult.Permanent);
+
+            var post = new Saml2PostBinding().Bind(login);
+            Assert.Contains("SAMLRequest", post.PostContent);
+            Assert.Equal(post.PostContent, Assert.IsType<ContentResult>(post.ToActionResult()).Content);
+        }
+
+        [Fact]
+        public void XmlActionResultsReturnUtf8MetadataAndSoap()
+        {
+            var config = new Saml2Configuration { Issuer = "urn:test:sp" };
+            var metadata = new Saml2Metadata(new EntityDescriptor(config)).CreateMetadata();
+            var result = Assert.IsType<ContentResult>(metadata.ToActionResult());
+            Assert.Equal("text/xml", result.ContentType);
+            Assert.Equal(Encoding.UTF8, result.ContentEncoding);
+            Assert.Equal(config.Issuer, (string)XElement.Parse(result.Content).Attribute("entityID"));
+
+            var envelope = new Saml2SoapEnvelope().Bind(new Saml2ArtifactResponse(config, new Saml2LogoutResponse(config)));
+            var soap = Assert.IsType<ContentResult>(envelope.ToActionResult());
+            Assert.Equal("text/xml; charset=\"utf-8\"", soap.ContentType);
+            Assert.Equal(Encoding.UTF8, soap.ContentEncoding);
+            Assert.Equal(envelope.SoapResponseXml, soap.Content);
+        }
+
+        [Theory]
+        [InlineData(true, Saml2StatusCodes.Success, "Authenticated user")]
+        [InlineData(false, Saml2StatusCodes.Responder, "Responder")]
+        [InlineData(false, Saml2StatusCodes.Success, "Claims Identity")]
+        public void CreateSessionRejectsInvalidAuthenticationState(bool signedIn, Saml2StatusCodes status, string reason)
+        {
+            var original = Thread.CurrentPrincipal;
+            try
+            {
+                Thread.CurrentPrincipal = new ClaimsPrincipal(new ClaimsIdentity(signedIn ? "cookie" : null));
+                var response = new Saml2AuthnResponse(new Saml2Configuration())
+                {
+                    Status = status,
+                    ClaimsIdentity = new ClaimsIdentity()
+                };
+                var error = Assert.Throws<InvalidOperationException>(() => response.CreateSession());
+                Assert.Contains(reason, error.Message);
+            }
+            finally
+            {
+                Thread.CurrentPrincipal = original;
+            }
+        }
+
+        [Fact]
+        public void FailedLogoutResponseKeepsSession()
+        {
+            var response = new Saml2LogoutResponse(new Saml2Configuration()) { Status = Saml2StatusCodes.Responder };
+            Assert.False(response.DeleteSession());
+        }
+
+        private sealed class WebRequest : HttpRequestBase
+        {
+            public WebRequest(string method, string query, string body = "")
+            {
+                HttpMethod = method;
+                Url = new Uri(Endpoint, query);
+                QueryString = HttpUtility.ParseQueryString(query);
+                InputStream = new MemoryStream(Encoding.UTF8.GetBytes(body));
+            }
+
+            public override string HttpMethod { get; }
+            public override Uri Url { get; }
+            public override NameValueCollection QueryString { get; }
+            public override NameValueCollection Form { get; } = new NameValueCollection();
+            public override Stream InputStream { get; }
+        }
+    }
+}
