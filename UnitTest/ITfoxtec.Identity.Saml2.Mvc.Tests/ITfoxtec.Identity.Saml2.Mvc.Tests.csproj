@@ -14,5 +14,7 @@
     <ProjectReference Include="..\..\src\ITfoxtec.Identity.Saml2.Mvc\ITfoxtec.Identity.Saml2.Mvc.csproj" />
     <Reference Include="System.Web" />
     <Reference Include="System.IdentityModel" />
+    <Reference Include="System.ServiceModel" />
+    <Compile Include="..\ITfoxtec.Identity.Saml2.Tests\Bindings\Saml2RedirectBindingSecurityTests.cs" Link="Bindings\Saml2RedirectBindingSecurityTests.cs" />
   </ItemGroup>
 </Project>

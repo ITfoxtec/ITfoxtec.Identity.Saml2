@@ -20,6 +20,7 @@
     <Using Include="Xunit" />
     <AssemblyMetadata Include="CompatibilityTarget" Value="$(CompatibilityTarget)" />
     <Compile Include="$(SharedTests)/Bindings/Saml2RedirectBindingTests.cs" Link="Bindings/Saml2RedirectBindingTests.cs" />
+    <Compile Include="$(SharedTests)/Bindings/Saml2BindingWireContractTests.cs" Link="Bindings/Saml2BindingWireContractTests.cs" />
     <Compile Include="$(SharedTests)/Bindings/ArtifactTransportTests.cs" Link="Bindings/ArtifactTransportTests.cs" />
     <Compile Include="$(SharedTests)/Metadata/PublishedMetadataTests.cs" Link="Metadata/PublishedMetadataTests.cs" />
   </ItemGroup>
