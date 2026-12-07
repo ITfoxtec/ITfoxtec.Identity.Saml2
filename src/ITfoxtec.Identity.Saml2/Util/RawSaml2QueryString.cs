@@ -2,13 +2,23 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Text.RegularExpressions;
+using System.Net;
 
 namespace ITfoxtec.Identity.Saml2.Util
 {
     internal class RawSaml2QueryString
     {
-        Dictionary<string, string> queryValues = new Dictionary<string, string>();
+        private readonly Dictionary<string, string> queryValues = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        private static readonly string[] securityParameters =
+        {
+            Saml2Constants.Message.SamlRequest,
+            Saml2Constants.Message.SamlResponse,
+            Saml2Constants.Message.SamlArt,
+            Saml2Constants.Message.RelayState,
+            Saml2Constants.Message.SigAlg,
+            Saml2Constants.Message.Signature
+        };
 
         public string MessageName { get; private set; }
 
@@ -20,20 +30,41 @@ namespace ITfoxtec.Identity.Saml2.Util
 
         private RawSaml2QueryString Read(string queryString)
         {
-            var match = Regex.Match(queryString, @"\?(?<key>[^=^&]+)=(?<value>[^=^&]+)(&(?<key>[^=^&]+)=(?<value>[^=^&]+))+");
-            if (!match.Success || match.Groups["key"] == null || match.Groups["value"] == null)
+            if (string.IsNullOrEmpty(queryString))
+            {
+                return this;
+            }
+
+            if (queryString[0] != '?')
             {
                 throw new InvalidDataException("Invalid Query String.");
             }
 
-            for (var i = 0; i < match.Groups["key"].Captures.Count; i++)
+            foreach (var parameter in queryString.Substring(1).Split('&'))
             {
-                ReadValue(match, i, MessageName);
-                ReadValue(match, i, Saml2Constants.Message.RelayState);
-                ReadValue(match, i, Saml2Constants.Message.SigAlg);
+                if (parameter.Length == 0)
+                {
+                    continue;
+                }
+
+                var separator = parameter.IndexOf('=');
+                var rawName = separator < 0 ? parameter : parameter.Substring(0, separator);
+                foreach (var name in securityParameters)
+                {
+                    if (name.Equals(rawName, StringComparison.Ordinal))
+                    {
+                        if (separator < 0 || queryValues.ContainsKey(name))
+                        {
+                            throw new InvalidDataException("Invalid Query String.");
+                        }
+
+                        queryValues.Add(name, parameter.Substring(separator + 1));
+                        break;
+                    }
+                }
             }
 
-            if (!(queryValues.Count == 2 || queryValues.Count == 3))
+            if (queryValues.ContainsKey(Saml2Constants.Message.SamlRequest) && queryValues.ContainsKey(Saml2Constants.Message.SamlResponse))
             {
                 throw new InvalidDataException("Invalid Query String.");
             }
@@ -41,12 +72,15 @@ namespace ITfoxtec.Identity.Saml2.Util
             return this;
         }
 
-        private void ReadValue(Match match, int i, string key)
+        public bool Contains(string key)
         {
-            if (key.Equals(match.Groups["key"].Captures[i].Value, StringComparison.InvariantCultureIgnoreCase))
-            {
-                queryValues.Add(key, match.Groups["value"].Captures[i].Value);
-            }
+            return queryValues.ContainsKey(key);
+        }
+
+        public string GetDecodedValue(string key)
+        {
+            string value;
+            return queryValues.TryGetValue(key, out value) ? WebUtility.UrlDecode(value) : null;
         }
 
         public string SignedQueryString

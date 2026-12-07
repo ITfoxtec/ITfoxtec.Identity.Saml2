@@ -120,12 +120,14 @@ namespace ITfoxtec.Identity.Saml2.Mvc.Tests
             {
                 HttpMethod = method;
                 Url = new Uri(Endpoint, query);
+                RawUrl = Endpoint.AbsolutePath + query;
                 QueryString = HttpUtility.ParseQueryString(query);
                 InputStream = new MemoryStream(Encoding.UTF8.GetBytes(body));
             }
 
             public override string HttpMethod { get; }
             public override Uri Url { get; }
+            public override string RawUrl { get; }
             public override NameValueCollection QueryString { get; }
             public override NameValueCollection Form { get; } = new NameValueCollection();
             public override Stream InputStream { get; }

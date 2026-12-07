@@ -61,14 +61,22 @@ namespace ITfoxtec.Identity.Saml2.Tests.Bindings
 
         [Theory]
         [MemberData(nameof(SubstitutionCases))]
-        public void SignedLogoutMessageCannotAuthoriseForgedMessage(RedirectMessageKind kind, string variant, bool useAdapter, bool readFirst)
+        public void ForgedParameterCannotReplaceSignedMessage(RedirectMessageKind kind, string variant, bool useAdapter, bool readFirst)
         {
             var messageName = MessageName(kind);
-            var signedKind = messageName == "SAMLResponse" ? RedirectMessageKind.LogoutResponse : RedirectMessageKind.LogoutRequest;
+            var signedKind = variant == "encoded-name" ? kind :
+                messageName == "SAMLResponse" ? RedirectMessageKind.LogoutResponse : RedirectMessageKind.LogoutRequest;
             var signedQuery = signer.Sign(Message(signedKind, "legitimate"), messageName, "trusted");
             var forgedMessage = EncodeMessage(Message(kind, "attacker"));
             var query = Substitute(signedQuery, messageName, forgedMessage, variant);
-            AssertRejected(() => Receive(query, kind, useAdapter, readFirst));
+            if (variant == "encoded-name")
+            {
+                AssertMessage(Receive(query, kind, useAdapter, readFirst), kind, "legitimate");
+            }
+            else
+            {
+                AssertRejected(() => Receive(query, kind, useAdapter, readFirst));
+            }
         }
 
         [Theory]
@@ -205,8 +213,6 @@ namespace ITfoxtec.Identity.Saml2.Tests.Bindings
         }
 
         [Theory]
-        [InlineData("RelayState", "RelayStat%65", false)]
-        [InlineData("RelayState", "RelayStat%65", true)]
         [InlineData("RelayState", "RelayState", false)]
         [InlineData("RelayState", "RelayState", true)]
         [InlineData("SAMLResponse", "SAMLResponse", false)]
@@ -221,6 +227,21 @@ namespace ITfoxtec.Identity.Saml2.Tests.Bindings
             var value = RawParameter(query, parameter);
             var ambiguous = "?" + duplicateName + "=" + value + "&" + query.Substring(1);
             AssertRejected(() => Receive(ambiguous, RedirectMessageKind.AuthnResponse, useAdapter, true));
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void EncodedRelayStateNameDoesNotReplaceSignedRelayState(bool useAdapter)
+        {
+            var signed = signer.Sign(Message(RedirectMessageKind.AuthnResponse, "legitimate"), "SAMLResponse", "return=%2Ftrusted");
+            var query = "?RelayStat%65=return%3D%252Fattacker&" + signed.Substring(1);
+            var request = Request(query, useAdapter);
+            var response = new Saml2AuthnResponse(signer.Receiver());
+
+            AssertMessage(Read(request, response), RedirectMessageKind.AuthnResponse, "legitimate");
+            AssertMessage(Unbind(request, response), RedirectMessageKind.AuthnResponse, "legitimate");
+            Assert.Equal("return=%2Ftrusted", request.Binding.RelayState);
         }
 
         [Theory]

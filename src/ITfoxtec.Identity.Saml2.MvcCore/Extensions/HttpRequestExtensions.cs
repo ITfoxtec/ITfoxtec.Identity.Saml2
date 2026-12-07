@@ -7,6 +7,7 @@ using System;
 using System.IO;
 using System.Threading.Tasks;
 using ITfoxtec.Identity.Saml2.Schemas;
+using ITfoxtec.Identity.Saml2.Util;
 
 namespace ITfoxtec.Identity.Saml2.MvcCore
 {
@@ -34,7 +35,7 @@ namespace ITfoxtec.Identity.Saml2.MvcCore
             }
             else
             {
-                if (samlHttpRequest.Query.AllKeys.Contains(Saml2Constants.Message.SamlArt))
+                if (new RawSaml2QueryString(samlHttpRequest.QueryString, Saml2Constants.Message.SamlArt).Contains(Saml2Constants.Message.SamlArt))
                 {
                     samlHttpRequest.Binding = new Saml2ArtifactBinding();
                 }

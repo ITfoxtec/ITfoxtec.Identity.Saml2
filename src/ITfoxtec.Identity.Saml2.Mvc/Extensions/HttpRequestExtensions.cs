@@ -2,7 +2,7 @@
 using System.Web;
 using System;
 using System.IO;
-using System.Linq;
+using ITfoxtec.Identity.Saml2.Util;
 
 namespace ITfoxtec.Identity.Saml2.Mvc
 {
@@ -16,10 +16,12 @@ namespace ITfoxtec.Identity.Saml2.Mvc
         /// </summary>
         public static Http.HttpRequest ToGenericHttpRequest(this HttpRequestBase request, bool readBodyAsString = false, bool validate = false)
         {
+            var rawUrl = request.RawUrl;
+            var queryStart = rawUrl.IndexOf('?');
             var samlHttpRequest = new Http.HttpRequest
             {
                 Method = request.HttpMethod,
-                QueryString = request.Url.Query,
+                QueryString = queryStart < 0 ? string.Empty : rawUrl.Substring(queryStart),
                 Query = request.QueryString,
                 Body = ReadBody(request, readBodyAsString)
             };
@@ -31,7 +33,7 @@ namespace ITfoxtec.Identity.Saml2.Mvc
             }
             else
             {
-                if (samlHttpRequest.Query.AllKeys.Contains(Saml2Constants.Message.SamlArt))
+                if (new RawSaml2QueryString(samlHttpRequest.QueryString, Saml2Constants.Message.SamlArt).Contains(Saml2Constants.Message.SamlArt))
                 {
                     samlHttpRequest.Binding = new Saml2ArtifactBinding();
                 }

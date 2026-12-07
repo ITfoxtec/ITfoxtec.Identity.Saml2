@@ -41,7 +41,7 @@ namespace ITfoxtec.Identity.Saml2.Tests.Bindings
             }
 
             var incoming = new Saml2ArtifactBinding();
-            var request = new HttpRequest { Method = "GET", Query = decoded };
+            var request = new HttpRequest { Method = "GET", QueryString = outgoing.RedirectLocation.Query, Query = decoded };
             Assert.Equal(resolve.Artifact, incoming.Unbind(request, new Saml2ArtifactResolve(config)).Artifact);
             Assert.Equal(relayState, incoming.RelayState);
         }
@@ -82,7 +82,7 @@ namespace ITfoxtec.Identity.Saml2.Tests.Bindings
             new Saml2ArtifactBinding().Bind(second);
             Assert.NotEqual(resolve.Artifact, second.Artifact);
 
-            var http = method == "GET" ? new HttpRequest { Method = method, Query = query } : new HttpRequest { Method = method, Form = query };
+            var http = method == "GET" ? new HttpRequest { Method = method, QueryString = outgoing.RedirectLocation.Query, Query = query } : new HttpRequest { Method = method, Form = query };
             var incoming = new Saml2ArtifactBinding();
             var received = incoming.Unbind(http, new Saml2ArtifactResolve(Configuration()));
             Assert.Equal(resolve.Artifact, received.Artifact);
@@ -106,6 +106,10 @@ namespace ITfoxtec.Identity.Saml2.Tests.Bindings
                 Query = HttpUtility.ParseQueryString(queryOutgoing.RedirectLocation.Query),
                 Form = HttpUtility.ParseQueryString(formOutgoing.RedirectLocation.Query)
             };
+            if (method == "GET")
+            {
+                request.QueryString = queryOutgoing.RedirectLocation.Query;
+            }
             var incoming = new Saml2ArtifactBinding();
             var received = incoming.Unbind(request, new Saml2ArtifactResolve(Configuration()));
 
@@ -122,7 +126,7 @@ namespace ITfoxtec.Identity.Saml2.Tests.Bindings
             var config = Configuration();
             config.AllowedIssuer = allowedIssuer;
             config.ArtifactResolutionService.Index = index;
-            var http = new HttpRequest { Method = "GET", Query = HttpUtility.ParseQueryString(outgoing.RedirectLocation.Query) };
+            var http = new HttpRequest { Method = "GET", QueryString = outgoing.RedirectLocation.Query, Query = HttpUtility.ParseQueryString(outgoing.RedirectLocation.Query) };
             var error = Assert.Throws<Saml2RequestException>(() => new Saml2ArtifactBinding().Unbind(http, new Saml2ArtifactResolve(config)));
             Assert.Contains(reason, error.Message);
         }

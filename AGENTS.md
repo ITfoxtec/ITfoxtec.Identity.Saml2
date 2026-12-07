@@ -12,6 +12,8 @@ Solution `ITfoxtec.Identity.Saml2.sln` ties together three library projects stor
 ## Coding Style & Naming Conventions
 Use 4-space indentation, braces on new lines, and `PascalCase` for public types/members. Local variables and private fields use `camelCase` without a leading underscore (`_`). Keep namespaces explicit (`ITfoxtec.Identity.Saml2.*`) so bindings, cryptography helpers, and MVC extensions remain discoverable. Retain XML doc comments on public APIs; warnings `1591` and `1573` are suppressed only when documentation exists. Prefer guard clauses such as `ArgumentNullException(nameof(config))` and run `dotnet format` (or the equivalent IDE formatter) before submitting work.
 
+Do not add methods, exception handlers, or fallback branches to production code solely to make tests pass. Adapt test doubles and fixtures to the production contract instead.
+
 ## Testing Guidelines
 Automated coverage lives in `UnitTest/` and should be extended for behavior-changing library changes. Add focused xUnit tests for cryptography, bindings, metadata, validation, and protocol edge cases before relying on sample apps for broader regression checks. Keep the unit test project wired into `ITfoxtec.Identity.Saml2.sln`; use `dotnet test UnitTest/ITfoxtec.Identity.Saml2.Tests/ITfoxtec.Identity.Saml2.Tests.csproj` for the fast unit test pass and run the full solution test when local Visual Studio web targets are available. Follow the existing `Test<Context><Host>` naming pattern for any new runnable sample scenario in `test/`. Capture manual test notes covering IdP metadata, signing certificates, Key Vault references, and RelayState expectations inside the relevant `test/*` README.
 
