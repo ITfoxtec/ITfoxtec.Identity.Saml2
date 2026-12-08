@@ -1,11 +1,13 @@
 ﻿using ITfoxtec.Identity.Saml2.Schemas;
-using System;
 using System.Collections.Generic;
-using System.IO;
-using System.Text.RegularExpressions;
+using System.Net;
 
 namespace ITfoxtec.Identity.Saml2.Util
 {
+    /// <summary>
+    /// The redirect binding parameters of a raw query string, as the query string spells them.
+    /// The signed query string and the decoded values are taken from the same pairs, so the message read is the message the signature covers.
+    /// </summary>
     internal class RawSaml2QueryString
     {
         Dictionary<string, string> queryValues = new Dictionary<string, string>();
@@ -20,33 +22,49 @@ namespace ITfoxtec.Identity.Saml2.Util
 
         private RawSaml2QueryString Read(string queryString)
         {
-            var match = Regex.Match(queryString, @"\?(?<key>[^=^&]+)=(?<value>[^=^&]+)(&(?<key>[^=^&]+)=(?<value>[^=^&]+))+");
-            if (!match.Success || match.Groups["key"] == null || match.Groups["value"] == null)
+            if (string.IsNullOrEmpty(queryString))
             {
-                throw new InvalidDataException("Invalid Query String.");
+                return this;
             }
 
-            for (var i = 0; i < match.Groups["key"].Captures.Count; i++)
+            if (queryString[0] != '?' || queryString.IndexOf('?', 1) >= 0)
             {
-                ReadValue(match, i, MessageName);
-                ReadValue(match, i, Saml2Constants.Message.RelayState);
-                ReadValue(match, i, Saml2Constants.Message.SigAlg);
+                throw new Saml2BindingException("Invalid HTTP Query String, it must start with '?' and contain no other '?'.");
             }
 
-            if (!(queryValues.Count == 2 || queryValues.Count == 3))
+            foreach (var pair in queryString.Substring(1).Split('&'))
             {
-                throw new InvalidDataException("Invalid Query String.");
+                var separatorIndex = pair.IndexOf('=');
+                var key = separatorIndex < 0 ? pair : pair.Substring(0, separatorIndex);
+                if (IsBindingParameter(key))
+                {
+                    if (queryValues.ContainsKey(key))
+                    {
+                        throw new Saml2BindingException($"HTTP Query String contains {key} more than once.");
+                    }
+                    queryValues.Add(key, separatorIndex < 0 ? string.Empty : pair.Substring(separatorIndex + 1));
+                }
             }
 
             return this;
         }
 
-        private void ReadValue(Match match, int i, string key)
+        private bool IsBindingParameter(string key)
         {
-            if (key.Equals(match.Groups["key"].Captures[i].Value, StringComparison.InvariantCultureIgnoreCase))
-            {
-                queryValues.Add(key, match.Groups["value"].Captures[i].Value);
-            }
+            return key == MessageName || key == Saml2Constants.Message.RelayState || key == Saml2Constants.Message.SigAlg || key == Saml2Constants.Message.Signature;
+        }
+
+        public bool Contains(string key)
+        {
+            return queryValues.ContainsKey(key);
+        }
+
+        /// <summary>
+        /// The URL decoded value of the binding parameter, or null if the query string does not contain it.
+        /// </summary>
+        public string GetValue(string key)
+        {
+            return queryValues.TryGetValue(key, out var value) ? WebUtility.UrlDecode(value) : null;
         }
 
         public string SignedQueryString
