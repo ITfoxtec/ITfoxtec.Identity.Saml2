@@ -90,6 +90,46 @@ namespace ITfoxtec.Identity.Saml2.Tests.Bindings
         }
 
         [Theory]
+        [InlineData("SAMLart", "SAMLart")]
+        [InlineData("RelayState", "RelayState")]
+        [InlineData("SAMLRequest", "SAMLResponse")]
+        public void ArtifactPostRejectsAmbiguousFormFields(string first, string second)
+        {
+            var config = Configuration();
+            var outgoing = new Saml2ArtifactBinding { RelayState = "state" }.Bind(new Saml2ArtifactResolve(config));
+            var form = HttpUtility.ParseQueryString(outgoing.RedirectLocation.Query);
+            if (form[first] == null)
+            {
+                form.Add(first, "one");
+            }
+            form.Add(second, form[first]);
+
+            var request = new HttpRequest { Method = "POST", Form = form };
+            var binding = new Saml2ArtifactBinding();
+            Assert.Multiple(
+                () => Assert.Throws<InvalidDataException>(() => binding.IsRequest(request)),
+                () => Assert.Throws<InvalidDataException>(() => binding.IsResponse(request)),
+                () => Assert.Throws<InvalidDataException>(() => binding.ReadSamlResponse(request, new Saml2ArtifactResolve(config))),
+                () => Assert.Throws<InvalidDataException>(() => binding.Unbind(request, new Saml2ArtifactResolve(config))));
+        }
+
+        [Fact]
+        public void ArtifactPostAllowsRepeatedUnrelatedFieldsAndLiteralComma()
+        {
+            var config = Configuration();
+            var resolve = new Saml2ArtifactResolve(config);
+            var outgoing = new Saml2ArtifactBinding { RelayState = "one,two" }.Bind(resolve);
+            var form = HttpUtility.ParseQueryString(outgoing.RedirectLocation.Query);
+            form.Add("option", "one");
+            form.Add("option", "two");
+
+            var request = new HttpRequest { Method = "POST", Form = form };
+            var binding = new Saml2ArtifactBinding();
+            Assert.Equal(resolve.Artifact, binding.Unbind(request, new Saml2ArtifactResolve(config)).Artifact);
+            Assert.Equal(outgoing.RelayState, binding.RelayState);
+        }
+
+        [Theory]
         [InlineData("GET")]
         [InlineData("POST")]
         public void ArtifactAndRelayStateComeFromTheSelectedTransport(string method)

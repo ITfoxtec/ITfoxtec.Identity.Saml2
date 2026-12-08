@@ -41,6 +41,33 @@ namespace ITfoxtec.Identity.Saml2.Mvc.Tests
             Assert.Throws<InvalidDataException>(() => request.ToGenericHttpRequest());
         }
 
+        [Theory]
+        [InlineData("SAMLRequest", "SAMLRequest")]
+        [InlineData("SAMLResponse", "SAMLResponse")]
+        [InlineData("SAMLart", "SAMLart")]
+        [InlineData("RelayState", "RelayState")]
+        [InlineData("SigAlg", "SigAlg")]
+        [InlineData("Signature", "Signature")]
+        [InlineData("SAMLRequest", "SAMLResponse")]
+        public void PostAdapterRejectsAmbiguousFormFields(string first, string second)
+        {
+            var request = new WebRequest("POST", "");
+            request.Form.Add(first, "a");
+            request.Form.Add(second, "a");
+            Assert.Throws<InvalidDataException>(() => request.ToGenericHttpRequest());
+        }
+
+        [Fact]
+        public void PostAdapterAllowsRepeatedUnrelatedFieldsAndLiteralComma()
+        {
+            var request = new WebRequest("POST", "");
+            request.Form.Add("option", "one");
+            request.Form.Add("option", "two");
+            request.Form.Add("RelayState", "one,two");
+
+            Assert.Equal("one,two", request.ToGenericHttpRequest(validate: true).Form["RelayState"]);
+        }
+
         [Fact]
         public void GetQueryLengthIsCheckedBeforeBindingSelection()
         {

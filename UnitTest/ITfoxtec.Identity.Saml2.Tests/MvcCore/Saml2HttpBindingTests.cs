@@ -38,6 +38,42 @@ namespace ITfoxtec.Identity.Saml2.Tests.MvcCore
             Assert.Throws<InvalidDataException>(() => request.ToGenericHttpRequest());
         }
 
+        [Theory]
+        [InlineData("SAMLRequest", "SAMLRequest")]
+        [InlineData("SAMLResponse", "SAMLResponse")]
+        [InlineData("SAMLart", "SAMLart")]
+        [InlineData("RelayState", "RelayState")]
+        [InlineData("SigAlg", "SigAlg")]
+        [InlineData("Signature", "Signature")]
+        [InlineData("SAMLRequest", "SAMLResponse")]
+        public async Task PostAdapterRejectsAmbiguousFormFields(string first, string second)
+        {
+            var request = new DefaultHttpContext().Request;
+            request.Method = "POST";
+            request.ContentType = "application/x-www-form-urlencoded";
+            request.Body = new MemoryStream(Encoding.UTF8.GetBytes($"{first}=a&{second}=a"));
+            await request.ReadFormAsync();
+
+            var asyncError = await Record.ExceptionAsync(() => request.ToGenericHttpRequestAsync());
+            Assert.Multiple(
+                () => Assert.IsType<InvalidDataException>(asyncError),
+                () => Assert.Throws<InvalidDataException>(() => request.ToGenericHttpRequest()));
+        }
+
+        [Fact]
+        public void PostAdapterAllowsRepeatedUnrelatedFieldsAndLiteralComma()
+        {
+            var request = new DefaultHttpContext().Request;
+            request.Method = "POST";
+            request.Form = new FormCollection(new Dictionary<string, StringValues>
+            {
+                ["option"] = new StringValues(new[] { "one", "two" }),
+                ["RelayState"] = "one,two"
+            });
+
+            Assert.Equal("one,two", request.ToGenericHttpRequest(validate: true).Form["RelayState"]);
+        }
+
         [Fact]
         public async Task GetQueryLengthIsCheckedBeforeBindingSelection()
         {
