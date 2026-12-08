@@ -334,14 +334,7 @@ namespace ITfoxtec.Identity.Saml2.Tests.Bindings
         {
             // Lower-case escapes, escaped unreserved characters, and '+' for space are signed as sent.
             var encodedMessage = EncodeMessage(Message(RedirectMessageKind.AuthnResponse, "legitimate"));
-            var encodedRelayState = "%74rusted+value%2f";
-#if NETFRAMEWORK
-            // System.Web's existing adapter uses Uri.Query, which normalises escaped unreserved characters.
-            if (useAdapter)
-            {
-                encodedRelayState = "trusted+value%2f";
-            }
-#endif
+            const string encodedRelayState = "%74rusted+value%2f";
             var encodedAlgorithm = Uri.EscapeDataString(RedirectSigningFixture.Sha256)
                 .Replace("%3A", "%3a").Replace("%2F", "%2f");
             var signed = "SAMLResponse=" + encodedMessage + "&RelayState=" + encodedRelayState +

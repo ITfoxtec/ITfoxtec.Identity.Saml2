@@ -35,13 +35,20 @@ namespace ITfoxtec.Identity.Saml2.Mvc.Tests
         }
 
         [Fact]
+        public void GetWithDuplicateSignatureIsRejectedDuringBindingSelection()
+        {
+            var request = new WebRequest("GET", "?Signature=a&Signature=b");
+            Assert.Throws<InvalidDataException>(() => request.ToGenericHttpRequest());
+        }
+
+        [Fact]
         public void GetQueryLengthIsCheckedBeforeBindingSelection()
         {
-            var atLimit = new WebRequest("GET", "?SAMLart=".PadRight(Saml2Constants.RequestResponseMaxLength, 'x'));
+            var query = "?SAMLart=".PadRight(Saml2Constants.RequestResponseMaxLength, 'x');
+            var atLimit = new WebRequest("GET", query);
             Assert.IsType<Saml2ArtifactBinding>(atLimit.ToGenericHttpRequest(validate: true).Binding);
 
-            // A missing value separator would fail binding selection if the parser ran first.
-            var overLimit = new WebRequest("GET", "?SAMLart&padding=".PadRight(Saml2Constants.RequestResponseMaxLength + 1, 'x'));
+            var overLimit = new WebRequest("GET", "?SAMLart=a&SAMLart=b&padding=".PadRight(Saml2Constants.RequestResponseMaxLength + 1, 'x'));
             Assert.Throws<Saml2RequestException>(() => overLimit.ToGenericHttpRequest(validate: true));
         }
 
@@ -50,15 +57,16 @@ namespace ITfoxtec.Identity.Saml2.Mvc.Tests
         [InlineData(1)]
         public void PostFormLimitCountsOnlyQueryAndFieldNames(int excess)
         {
-            const string fieldName = "SAMLResponse";
-            var query = "?tenant=".PadRight(Saml2Constants.RequestResponseMaxLength - fieldName.Length + excess, 'x');
+            const string query = "?tenant=a";
+            var fieldName = new string('n', Saml2Constants.RequestResponseMaxLength - query.Length - "SAMLResponse".Length + excess);
             var response = new string('A', Saml2Constants.RequestResponseMaxLength + 4);
             var request = new WebRequest("POST", query);
-            request.Form.Add(fieldName, response);
+            request.Form.Add(fieldName, "option");
+            request.Form.Add("SAMLResponse", response);
 
             if (excess == 0)
             {
-                Assert.Equal(response, request.ToGenericHttpRequest(validate: true).Form[fieldName]);
+                Assert.Equal(response, request.ToGenericHttpRequest(validate: true).Form["SAMLResponse"]);
             }
             else
             {

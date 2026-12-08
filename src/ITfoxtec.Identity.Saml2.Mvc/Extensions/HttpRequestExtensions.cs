@@ -2,7 +2,6 @@
 using System.Web;
 using System;
 using System.IO;
-using ITfoxtec.Identity.Saml2.Util;
 
 namespace ITfoxtec.Identity.Saml2.Mvc
 {
@@ -16,13 +15,11 @@ namespace ITfoxtec.Identity.Saml2.Mvc
         /// </summary>
         public static Http.HttpRequest ToGenericHttpRequest(this HttpRequestBase request, bool readBodyAsString = false, bool validate = false)
         {
-            var rawUrl = request.RawUrl;
-            var queryStart = rawUrl.IndexOf('?');
             var isPost = "POST".Equals(request.HttpMethod, StringComparison.InvariantCultureIgnoreCase);
             var samlHttpRequest = new Http.HttpRequest
             {
                 Method = request.HttpMethod,
-                QueryString = queryStart < 0 ? string.Empty : rawUrl.Substring(queryStart),
+                QueryString = isPost ? request.Url.Query : ReadRawQueryString(request),
                 Body = ReadBody(request, readBodyAsString),
                 Form = isPost ? request.Form : null
             };
@@ -64,7 +61,7 @@ namespace ITfoxtec.Identity.Saml2.Mvc
             {
                 samlHttpRequest.Binding = new Saml2PostBinding();
             }
-            else if (new RawSaml2QueryString(samlHttpRequest.QueryString, Saml2Constants.Message.SamlArt).Contains(Saml2Constants.Message.SamlArt))
+            else if (samlHttpRequest.HasSaml2QueryParameter(Saml2Constants.Message.SamlArt))
             {
                 samlHttpRequest.Binding = new Saml2ArtifactBinding();
             }
@@ -73,6 +70,13 @@ namespace ITfoxtec.Identity.Saml2.Mvc
                 samlHttpRequest.Binding = new Saml2RedirectBinding();
             }
             return samlHttpRequest;
+        }
+
+        private static string ReadRawQueryString(HttpRequestBase request)
+        {
+            var url = request.RawUrl;
+            var queryStart = url.IndexOf('?');
+            return queryStart < 0 ? string.Empty : url.Substring(queryStart);
         }
 
         private static string ReadBody(HttpRequestBase request, bool readBodyAsString)

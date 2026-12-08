@@ -128,15 +128,16 @@ namespace ITfoxtec.Identity.Saml2
                 ValidateQueryStringSignature(saml2RequestResponse, rawQuery, Convert.FromBase64String(Signature), saml2RequestResponse.SignatureValidationCertificates);
             }
 
-            return Read(request, saml2RequestResponse, messageName, false, true, rawQuery);
+            RelayState = rawQuery.GetDecodedValue(Saml2Constants.Message.RelayState);
+            return Read(request.WithRedirectQuery(rawQuery), saml2RequestResponse, messageName, false, true);
         }
 
-        protected override Saml2Request Read(HttpRequest request, Saml2Request saml2RequestResponse, string messageName, bool validate, bool detectReplayedTokens, RawSaml2QueryString rawQuery)
+        protected override Saml2Request Read(HttpRequest request, Saml2Request saml2RequestResponse, string messageName, bool validate, bool detectReplayedTokens)
         {
             if (!"GET".Equals(request.Method, StringComparison.InvariantCultureIgnoreCase))
                 throw new InvalidSaml2BindingException("Not redirect binding (HTTP GET).");
 
-            rawQuery = rawQuery ?? new RawSaml2QueryString(request.QueryString, messageName);
+            var rawQuery = request.RedirectQuery ?? new RawSaml2QueryString(request.QueryString, messageName);
             if (!rawQuery.Contains(messageName))
             {
                 throw new Saml2BindingException("HTTP Query String does not contain " + messageName);
@@ -151,7 +152,7 @@ namespace ITfoxtec.Identity.Saml2
 
         protected override bool IsRequestResponseInternal(HttpRequest request, string messageName)
         {
-            return new RawSaml2QueryString(request.QueryString, messageName).Contains(messageName);
+            return request.HasSaml2QueryParameter(messageName);
         }
 
         private void ValidateQueryStringSignature(Saml2Request saml2RequestResponse, RawSaml2QueryString rawQuery, byte[] signatureValue, IEnumerable<X509Certificate2> signatureValidationCertificates)

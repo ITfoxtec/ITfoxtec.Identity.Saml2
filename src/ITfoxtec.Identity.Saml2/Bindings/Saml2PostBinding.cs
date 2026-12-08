@@ -6,7 +6,6 @@ using System.Text;
 using System.Xml;
 using ITfoxtec.Identity.Saml2.Schemas;
 using ITfoxtec.Identity.Saml2.Http;
-using ITfoxtec.Identity.Saml2.Util;
 using System.Net;
 
 namespace ITfoxtec.Identity.Saml2
@@ -106,10 +105,10 @@ namespace ITfoxtec.Identity.Saml2
         {
             UnbindInternal(request, saml2RequestResponse);
 
-            return Read(request, saml2RequestResponse, messageName, true, true, null);
+            return Read(request, saml2RequestResponse, messageName, true, true);
         }
 
-        protected override Saml2Request Read(HttpRequest request, Saml2Request saml2RequestResponse, string messageName, bool validate, bool detectReplayedTokens, RawSaml2QueryString rawQuery)
+        protected override Saml2Request Read(HttpRequest request, Saml2Request saml2RequestResponse, string messageName, bool validate, bool detectReplayedTokens)
         {
             if (!"POST".Equals(request.Method, StringComparison.InvariantCultureIgnoreCase))
                 throw new InvalidSaml2BindingException("Not POST binding (HTTP POST).");

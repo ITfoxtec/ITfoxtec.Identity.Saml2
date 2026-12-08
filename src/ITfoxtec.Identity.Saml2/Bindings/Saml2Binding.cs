@@ -1,6 +1,5 @@
 ﻿using ITfoxtec.Identity.Saml2.Http;
 using ITfoxtec.Identity.Saml2.Schemas;
-using ITfoxtec.Identity.Saml2.Util;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -151,29 +150,21 @@ namespace ITfoxtec.Identity.Saml2
 
         public Saml2Request ReadSamlRequest(HttpRequest request, Saml2Request saml2Request)
         {
-            return Read(request, saml2Request, Saml2Constants.Message.SamlRequest, false, false, null);
+            return Read(request, saml2Request, Saml2Constants.Message.SamlRequest, false, false);
         }
 
         public Saml2Request ReadSamlResponse(HttpRequest request, Saml2Response saml2Response)
         {
-            return Read(request, saml2Response, Saml2Constants.Message.SamlResponse, false, false, null);
+            return Read(request, saml2Response, Saml2Constants.Message.SamlResponse, false, false);
         }
 
         public Saml2Request ReadSamlResponse(HttpRequest request, Saml2ArtifactResolve saml2ArtifactResolve)
         {
-            return Read(request, saml2ArtifactResolve, Saml2Constants.Message.SamlArt, false, false, null);
+            return Read(request, saml2ArtifactResolve, Saml2Constants.Message.SamlArt, false, false);
         }
 
 
-        /// <summary>Reads the incoming SAML message using this binding.</summary>
-        /// <param name="request">The incoming HTTP request.</param>
-        /// <param name="saml2RequestResponse">The SAML message to populate.</param>
-        /// <param name="messageName">The binding parameter containing the message.</param>
-        /// <param name="validate">Whether to validate the message during reading.</param>
-        /// <param name="detectReplayedTokens">Whether to detect replayed tokens.</param>
-        /// <param name="rawQuery">The query already parsed by the binding, or null if none was supplied.
-        /// Overrides delegating to the base implementation must forward this argument unchanged.</param>
-        protected abstract Saml2Request Read(HttpRequest request, Saml2Request saml2RequestResponse, string messageName, bool validate, bool detectReplayedTokens, RawSaml2QueryString rawQuery);
+        protected abstract Saml2Request Read(HttpRequest request, Saml2Request saml2RequestResponse, string messageName, bool validate, bool detectReplayedTokens);
 
         public bool IsRequest(HttpRequest request)
         {

@@ -30,6 +30,15 @@ namespace ITfoxtec.Identity.Saml2.Tests.MvcCore
         }
 
         [Fact]
+        public void GetWithDuplicateSignatureIsRejectedDuringBindingSelection()
+        {
+            var request = new DefaultHttpContext().Request;
+            request.Method = "GET";
+            request.QueryString = new QueryString("?Signature=a&Signature=b");
+            Assert.Throws<InvalidDataException>(() => request.ToGenericHttpRequest());
+        }
+
+        [Fact]
         public async Task GetQueryLengthIsCheckedBeforeBindingSelection()
         {
             var request = new DefaultHttpContext().Request;
@@ -37,8 +46,7 @@ namespace ITfoxtec.Identity.Saml2.Tests.MvcCore
             request.QueryString = new QueryString("?SAMLart=".PadRight(Saml2Constants.RequestResponseMaxLength, 'x'));
             Assert.IsType<Saml2ArtifactBinding>(request.ToGenericHttpRequest(validate: true).Binding);
 
-            // A missing value separator would fail binding selection if the parser ran first.
-            request.QueryString = new QueryString("?SAMLart&padding=".PadRight(Saml2Constants.RequestResponseMaxLength + 1, 'x'));
+            request.QueryString = new QueryString("?SAMLart=a&SAMLart=b&padding=".PadRight(Saml2Constants.RequestResponseMaxLength + 1, 'x'));
             Assert.Throws<Saml2RequestException>(() => request.ToGenericHttpRequest(validate: true));
             await Assert.ThrowsAsync<Saml2RequestException>(() => request.ToGenericHttpRequestAsync(validate: true));
         }

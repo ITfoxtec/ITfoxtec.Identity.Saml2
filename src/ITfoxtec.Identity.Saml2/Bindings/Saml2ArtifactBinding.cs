@@ -50,7 +50,7 @@ namespace ITfoxtec.Identity.Saml2
         {
             UnbindInternal(request, saml2Request);
 
-            return Read(request, saml2Request, messageName, true, true, null);
+            return Read(request, saml2Request, messageName, true, true);
         }
 
         /// <summary>
@@ -60,14 +60,14 @@ namespace ITfoxtec.Identity.Saml2
         /// used, the HTTP GET method is used to deliver the message, while POST is used with form encoding. 
         /// All endpoints that support this binding MUST support both techniques.
         /// </summary>
-        protected override Saml2Request Read(HttpRequest request, Saml2Request saml2Request, string messageName, bool validate, bool detectReplayedTokens, RawSaml2QueryString rawQuery)
+        protected override Saml2Request Read(HttpRequest request, Saml2Request saml2Request, string messageName, bool validate, bool detectReplayedTokens)
         {
             if (!(saml2Request is Saml2ArtifactResolve saml2ArtifactResolve))
                 throw new ArgumentException("Only Saml2ArtifactResolve is supported");
 
             if ("GET".Equals(request.Method, StringComparison.InvariantCultureIgnoreCase))
             {
-                return ReadGet(rawQuery ?? new RawSaml2QueryString(request.QueryString, messageName), saml2ArtifactResolve, messageName, validate);
+                return ReadGet(new RawSaml2QueryString(request.QueryString, messageName), saml2ArtifactResolve, messageName, validate);
             }
             else if ("POST".Equals(request.Method, StringComparison.InvariantCultureIgnoreCase))
             {
@@ -116,7 +116,7 @@ namespace ITfoxtec.Identity.Saml2
         {
             if ("GET".Equals(request.Method, StringComparison.InvariantCultureIgnoreCase))
             {
-                return new RawSaml2QueryString(request.QueryString, messageName).Contains(messageName);
+                return request.HasSaml2QueryParameter(messageName);
             }
             else if ("POST".Equals(request.Method, StringComparison.InvariantCultureIgnoreCase))
             {

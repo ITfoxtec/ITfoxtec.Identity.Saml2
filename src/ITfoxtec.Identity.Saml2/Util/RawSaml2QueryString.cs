@@ -7,11 +7,11 @@ using System.Net;
 namespace ITfoxtec.Identity.Saml2.Util
 {
     /// <summary>Reads SAML binding parameters from a query string while preserving their original encoding.</summary>
-    public sealed class RawSaml2QueryString
+    internal sealed class RawSaml2QueryString
     {
         private readonly Dictionary<string, string> queryValues = new Dictionary<string, string>(StringComparer.Ordinal);
 
-        private static readonly string[] securityParameters =
+        private static readonly HashSet<string> securityParameters = new HashSet<string>(StringComparer.Ordinal)
         {
             Saml2Constants.Message.SamlRequest,
             Saml2Constants.Message.SamlResponse,
@@ -30,14 +30,9 @@ namespace ITfoxtec.Identity.Saml2.Util
         public RawSaml2QueryString(string queryString, string messageName)
         {
             MessageName = messageName;
-            Read(queryString);
-        }
-
-        private RawSaml2QueryString Read(string queryString)
-        {
             if (string.IsNullOrEmpty(queryString))
             {
-                return this;
+                return;
             }
 
             if (queryString[0] != '?')
@@ -47,34 +42,23 @@ namespace ITfoxtec.Identity.Saml2.Util
 
             foreach (var parameter in queryString.Substring(1).Split('&'))
             {
-                if (parameter.Length == 0)
+                var separator = parameter.IndexOf('=');
+                var rawName = separator < 0 ? parameter : parameter.Substring(0, separator);
+                if (!securityParameters.Contains(rawName))
                 {
                     continue;
                 }
-
-                var separator = parameter.IndexOf('=');
-                var rawName = separator < 0 ? parameter : parameter.Substring(0, separator);
-                foreach (var name in securityParameters)
+                if (separator < 0 || queryValues.ContainsKey(rawName))
                 {
-                    if (name.Equals(rawName, StringComparison.Ordinal))
-                    {
-                        if (separator < 0 || queryValues.ContainsKey(name))
-                        {
-                            throw new InvalidDataException("Invalid Query String.");
-                        }
-
-                        queryValues.Add(name, parameter.Substring(separator + 1));
-                        break;
-                    }
+                    throw new InvalidDataException("Invalid Query String.");
                 }
+                queryValues.Add(rawName, parameter.Substring(separator + 1));
             }
 
             if (queryValues.ContainsKey(Saml2Constants.Message.SamlRequest) && queryValues.ContainsKey(Saml2Constants.Message.SamlResponse))
             {
                 throw new InvalidDataException("Invalid Query String.");
             }
-
-            return this;
         }
 
         /// <summary>Checks whether the query contains the named SAML parameter.</summary>
