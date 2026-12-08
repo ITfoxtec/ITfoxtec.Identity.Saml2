@@ -19,6 +19,40 @@ namespace ITfoxtec.Identity.Saml2.Tests.Bindings
         private static readonly XNamespace Protocol = Saml2Constants.ProtocolNamespaceX;
         private static readonly XNamespace Extension = "urn:test:extension";
 
+        [Fact]
+        public async Task ResolveAsync_SendsTheGeneratedArtifactInSoapPost()
+        {
+            using var certificate = CreateCertificate();
+            var resolutionService = new Uri(IdpIssuer + "/artifact?tenant=example");
+            var config = new Saml2Configuration
+            {
+                Issuer = SpIssuer,
+                SigningCertificate = certificate,
+                SingleSignOnDestination = new Uri(IdpIssuer + "/sso"),
+                ArtifactResolutionService = new Saml2IndexedEndpoint { Index = 513, Location = resolutionService }
+            };
+            var resolve = new Saml2ArtifactResolve(config);
+            new Saml2ArtifactBinding().Bind(resolve);
+            using var handler = new CaptureSoapRequestHandler();
+            using var client = new HttpClient(handler);
+
+            var error = await Record.ExceptionAsync(() =>
+                new Saml2SoapEnvelope().ResolveAsync(new ClientFactory(client), resolve, new Saml2AuthnResponse(config)));
+
+            Assert.NotNull(error);
+            Assert.Equal(HttpMethod.Post, handler.Method);
+            Assert.Equal(resolutionService, handler.RequestUri);
+            Assert.Equal("text/xml", handler.ContentType);
+            Assert.Equal("\"http://www.oasis-open.org/committees/security\"", handler.SoapAction);
+            var envelope = XElement.Parse(handler.Body!);
+            var body = Assert.Single(envelope.Elements(Soap + "Body"));
+            var message = Assert.Single(body.Elements(Protocol + "ArtifactResolve"));
+            Assert.Equal(resolve.IdAsString, (string?)message.Attribute("ID"));
+            Assert.Equal(resolutionService.OriginalString, (string?)message.Attribute("Destination"));
+            Assert.Equal(config.Issuer, (string?)message.Element(Saml2Constants.AssertionNamespaceX + "Issuer"));
+            Assert.Equal(resolve.Artifact, (string?)message.Element(Protocol + "Artifact"));
+        }
+
         [Theory]
         [InlineData(false)]
         [InlineData(true)]
@@ -232,6 +266,25 @@ namespace ITfoxtec.Identity.Saml2.Tests.Bindings
                 {
                     Content = new StringContent(envelope.ToString(SaveOptions.DisableFormatting))
                 });
+            }
+        }
+
+        private sealed class CaptureSoapRequestHandler : HttpMessageHandler
+        {
+            public HttpMethod? Method { get; private set; }
+            public Uri? RequestUri { get; private set; }
+            public string? ContentType { get; private set; }
+            public string? SoapAction { get; private set; }
+            public string? Body { get; private set; }
+
+            protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+            {
+                Method = request.Method;
+                RequestUri = request.RequestUri;
+                ContentType = request.Content?.Headers.ContentType?.MediaType;
+                SoapAction = request.Content?.Headers.GetValues("SOAPAction").Single();
+                Body = await request.Content!.ReadAsStringAsync(cancellationToken);
+                return new HttpResponseMessage(HttpStatusCode.BadRequest);
             }
         }
     }

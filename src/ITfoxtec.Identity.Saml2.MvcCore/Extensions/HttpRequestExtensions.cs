@@ -20,29 +20,13 @@ namespace ITfoxtec.Identity.Saml2.MvcCore
         /// </summary>
         public static Http.HttpRequest ToGenericHttpRequest(this HttpRequest request, bool validate = false)
         {
+            var isPost = "POST".Equals(request.Method, StringComparison.InvariantCultureIgnoreCase);
             var samlHttpRequest = new Http.HttpRequest
             {
                 Method = request.Method,
                 QueryString = request.QueryString.Value,
-                Query = ToNameValueCollection(request.Query),
+                Form = isPost ? ToNameValueCollection(request.Form) : null
             };
-
-            if("POST".Equals(request.Method, StringComparison.InvariantCultureIgnoreCase))
-            {
-                samlHttpRequest.Form = ToNameValueCollection(request.Form);
-                samlHttpRequest.Binding = new Saml2PostBinding();
-            }
-            else
-            {
-                if (samlHttpRequest.Query.AllKeys.Contains(Saml2Constants.Message.SamlArt))
-                {
-                    samlHttpRequest.Binding = new Saml2ArtifactBinding();
-                }
-                else
-                {
-                    samlHttpRequest.Binding = new Saml2RedirectBinding();
-                }
-            }
 
             if (validate)
             {
@@ -65,6 +49,19 @@ namespace ITfoxtec.Identity.Saml2.MvcCore
                 {
                     throw new Saml2RequestException($"Invalid SAML 2.0 request/response with a length of {length}, max length {Saml2Constants.RequestResponseMaxLength}.");
                 }
+            }
+            samlHttpRequest.Query = ToNameValueCollection(request.Query);
+            if (isPost)
+            {
+                samlHttpRequest.Binding = new Saml2PostBinding();
+            }
+            else if (samlHttpRequest.HasSaml2QueryParameter(Saml2Constants.Message.SamlArt))
+            {
+                samlHttpRequest.Binding = new Saml2ArtifactBinding();
+            }
+            else
+            {
+                samlHttpRequest.Binding = new Saml2RedirectBinding();
             }
             return samlHttpRequest;
         }
@@ -97,7 +94,7 @@ namespace ITfoxtec.Identity.Saml2.MvcCore
             }
             else
             {
-                return ToGenericHttpRequest(request);
+                return ToGenericHttpRequest(request, validate);
             }
         }
 

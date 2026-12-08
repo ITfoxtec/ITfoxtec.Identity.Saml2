@@ -4,6 +4,7 @@ using System.Linq;
 using System.Security.Cryptography.X509Certificates;
 using ITfoxtec.Identity.Saml2.Schemas;
 using ITfoxtec.Identity.Saml2.Http;
+using ITfoxtec.Identity.Saml2.Util;
 
 namespace ITfoxtec.Identity.Saml2
 {
@@ -66,7 +67,7 @@ namespace ITfoxtec.Identity.Saml2
 
             if ("GET".Equals(request.Method, StringComparison.InvariantCultureIgnoreCase))
             {
-                return ReadGet(request, saml2ArtifactResolve, messageName, validate, detectReplayedTokens);
+                return ReadGet(new RawSaml2QueryString(request.QueryString, messageName), saml2ArtifactResolve, messageName, validate);
             }
             else if ("POST".Equals(request.Method, StringComparison.InvariantCultureIgnoreCase))
             {
@@ -76,17 +77,16 @@ namespace ITfoxtec.Identity.Saml2
                 throw new InvalidSaml2BindingException("Not HTTP GET or HTTP POST Method.");
         }
 
-        private Saml2Request ReadGet(HttpRequest request, Saml2ArtifactResolve saml2ArtifactResolve, string messageName, bool validate, bool detectReplayedTokens)
+        private Saml2Request ReadGet(RawSaml2QueryString rawQuery, Saml2ArtifactResolve saml2ArtifactResolve, string messageName, bool validate)
         {
-            if (!request.Query.AllKeys.Contains(messageName))
-                throw new Saml2BindingException("HTTP Query String does not contain " + messageName);
-
-            if (request.Query.AllKeys.Contains(Saml2Constants.Message.RelayState))
+            if (!rawQuery.Contains(messageName))
             {
-                RelayState = request.Query[Saml2Constants.Message.RelayState];
+                throw new Saml2BindingException("HTTP Query String does not contain " + messageName);
             }
 
-            saml2ArtifactResolve.Artifact = request.Query[messageName];
+            RelayState = rawQuery.GetDecodedValue(Saml2Constants.Message.RelayState);
+
+            saml2ArtifactResolve.Artifact = rawQuery.GetDecodedValue(messageName);
             if (validate)
             {
                 saml2ArtifactResolve.ValidateArtifact();
@@ -116,7 +116,7 @@ namespace ITfoxtec.Identity.Saml2
         {
             if ("GET".Equals(request.Method, StringComparison.InvariantCultureIgnoreCase))
             {
-                return (request.Query?.AllKeys?.Contains(messageName)).GetValueOrDefault(false);
+                return request.HasSaml2QueryParameter(messageName);
             }
             else if ("POST".Equals(request.Method, StringComparison.InvariantCultureIgnoreCase))
             {

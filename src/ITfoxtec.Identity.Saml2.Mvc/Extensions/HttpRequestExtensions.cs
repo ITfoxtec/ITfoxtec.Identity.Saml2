@@ -2,7 +2,6 @@
 using System.Web;
 using System;
 using System.IO;
-using System.Linq;
 
 namespace ITfoxtec.Identity.Saml2.Mvc
 {
@@ -16,30 +15,14 @@ namespace ITfoxtec.Identity.Saml2.Mvc
         /// </summary>
         public static Http.HttpRequest ToGenericHttpRequest(this HttpRequestBase request, bool readBodyAsString = false, bool validate = false)
         {
+            var isPost = "POST".Equals(request.HttpMethod, StringComparison.InvariantCultureIgnoreCase);
             var samlHttpRequest = new Http.HttpRequest
             {
                 Method = request.HttpMethod,
-                QueryString = request.Url.Query,
-                Query = request.QueryString,
-                Body = ReadBody(request, readBodyAsString)
+                QueryString = isPost ? request.Url.Query : ReadRawQueryString(request),
+                Body = ReadBody(request, readBodyAsString),
+                Form = isPost ? request.Form : null
             };
-
-            if ("POST".Equals(request.HttpMethod, StringComparison.InvariantCultureIgnoreCase))
-            {
-                samlHttpRequest.Form = request.Form;
-                samlHttpRequest.Binding = new Saml2PostBinding();
-            }
-            else
-            {
-                if (samlHttpRequest.Query.AllKeys.Contains(Saml2Constants.Message.SamlArt))
-                {
-                    samlHttpRequest.Binding = new Saml2ArtifactBinding();
-                }
-                else
-                {
-                    samlHttpRequest.Binding = new Saml2RedirectBinding();
-                }
-            }
 
             if (validate)
             {
@@ -73,7 +56,27 @@ namespace ITfoxtec.Identity.Saml2.Mvc
                     throw new Saml2RequestException($"Invalid SAML 2.0 request/response with a length of {length}, max length {Saml2Constants.RequestResponseMaxLength}.");
                 }
             }
+            samlHttpRequest.Query = request.QueryString;
+            if (isPost)
+            {
+                samlHttpRequest.Binding = new Saml2PostBinding();
+            }
+            else if (samlHttpRequest.HasSaml2QueryParameter(Saml2Constants.Message.SamlArt))
+            {
+                samlHttpRequest.Binding = new Saml2ArtifactBinding();
+            }
+            else
+            {
+                samlHttpRequest.Binding = new Saml2RedirectBinding();
+            }
             return samlHttpRequest;
+        }
+
+        private static string ReadRawQueryString(HttpRequestBase request)
+        {
+            var url = request.RawUrl;
+            var queryStart = url.IndexOf('?');
+            return queryStart < 0 ? string.Empty : url.Substring(queryStart);
         }
 
         private static string ReadBody(HttpRequestBase request, bool readBodyAsString)

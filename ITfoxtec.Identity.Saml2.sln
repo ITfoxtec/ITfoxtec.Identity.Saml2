@@ -8,6 +8,7 @@ EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Solution Items", "Solution Items", "{80F86A4F-9009-4FB4-9E92-33B6513CF2D7}"
 	ProjectSection(SolutionItems) = preProject
 		.github\workflows\release-nuget.yml = .github\workflows\release-nuget.yml
+		.github\workflows\saml-tests.yml = .github\workflows\saml-tests.yml
 		LICENSE = LICENSE
 		README.md = README.md
 	EndProjectSection
@@ -37,6 +38,10 @@ EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "UnitTest", "UnitTest", "{48F45164-4FC6-2D6D-9FD6-B37E6140D6A8}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ITfoxtec.Identity.Saml2.Tests", "UnitTest\ITfoxtec.Identity.Saml2.Tests\ITfoxtec.Identity.Saml2.Tests.csproj", "{E933CF44-188E-43CD-A8F3-7915ADBDFDA0}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ITfoxtec.Identity.Saml2.Mvc.Tests", "UnitTest\ITfoxtec.Identity.Saml2.Mvc.Tests\ITfoxtec.Identity.Saml2.Mvc.Tests.csproj", "{3C179426-E246-49B5-ABE9-4C87489FA5C2}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ITfoxtec.Identity.Saml2.Compatibility.Tests", "UnitTest\ITfoxtec.Identity.Saml2.Compatibility.Tests\ITfoxtec.Identity.Saml2.Compatibility.Tests.csproj", "{B2B28440-68E0-454C-B6CF-6B2CDA196287}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -86,6 +91,14 @@ Global
 		{E933CF44-188E-43CD-A8F3-7915ADBDFDA0}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{E933CF44-188E-43CD-A8F3-7915ADBDFDA0}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{E933CF44-188E-43CD-A8F3-7915ADBDFDA0}.Release|Any CPU.Build.0 = Release|Any CPU
+		{3C179426-E246-49B5-ABE9-4C87489FA5C2}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{3C179426-E246-49B5-ABE9-4C87489FA5C2}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{3C179426-E246-49B5-ABE9-4C87489FA5C2}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{3C179426-E246-49B5-ABE9-4C87489FA5C2}.Release|Any CPU.Build.0 = Release|Any CPU
+		{B2B28440-68E0-454C-B6CF-6B2CDA196287}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B2B28440-68E0-454C-B6CF-6B2CDA196287}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B2B28440-68E0-454C-B6CF-6B2CDA196287}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B2B28440-68E0-454C-B6CF-6B2CDA196287}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -102,6 +115,8 @@ Global
 		{2D24E891-3A18-46BE-A0F3-5DB9753551D8} = {DE5976C5-83CD-4518-A05E-0DEC2EA5D17C}
 		{788D6556-3740-4D24-B898-7A1845A01A9E} = {DE5976C5-83CD-4518-A05E-0DEC2EA5D17C}
 		{E933CF44-188E-43CD-A8F3-7915ADBDFDA0} = {48F45164-4FC6-2D6D-9FD6-B37E6140D6A8}
+		{3C179426-E246-49B5-ABE9-4C87489FA5C2} = {48F45164-4FC6-2D6D-9FD6-B37E6140D6A8}
+		{B2B28440-68E0-454C-B6CF-6B2CDA196287} = {48F45164-4FC6-2D6D-9FD6-B37E6140D6A8}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {64BB7D39-E92F-466D-B601-276E16FF6EB4}
