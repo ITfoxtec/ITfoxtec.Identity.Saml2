@@ -25,8 +25,7 @@ namespace ITfoxtec.Identity.Saml2.Tests.Bindings
         private const string ForgedSubject = "forged-admin@example.test";
         private const string RelayStateWithReservedCharacters = "return=/home?tab=1&x=a b+c";
 
-        // How the host fills HttpRequest.Query: System.Web's HttpUtility (ITfoxtec.Identity.Saml2.Mvc), or
-        // ASP.NET Core's Request.Query with the first value of each name (ITfoxtec.Identity.Saml2.MvcCore).
+        // Cover System.Web's HttpUtility and the first-value behaviour of the earlier MVC Core adapter.
         public enum QueryParser
         {
             SystemWeb,
@@ -401,8 +400,7 @@ namespace ITfoxtec.Identity.Saml2.Tests.Bindings
             };
         }
 
-        // ASP.NET Core's QueryHelpers splitting and decoding, keeping the first value of each name as
-        // ITfoxtec.Identity.Saml2.MvcCore's ToGenericHttpRequest does.
+        // Keep the first decoded value of each name to exercise the earlier adapter behaviour.
         private static NameValueCollection ParseFirstValues(string queryString)
         {
             var values = new NameValueCollection();

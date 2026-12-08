@@ -59,6 +59,7 @@ namespace ITfoxtec.Identity.Saml2.Mvc
             samlHttpRequest.Query = request.QueryString;
             if (isPost)
             {
+                samlHttpRequest.ValidateSaml2FormParameters();
                 samlHttpRequest.Binding = new Saml2PostBinding();
             }
             else if (samlHttpRequest.HasSaml2QueryParameter(Saml2Constants.Message.SamlArt))

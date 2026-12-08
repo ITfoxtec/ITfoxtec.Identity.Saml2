@@ -46,6 +46,7 @@ namespace ITfoxtec.Identity.Saml2.Mvc.Tests
         [InlineData("SAMLResponse", "SAMLResponse")]
         [InlineData("SAMLart", "SAMLart")]
         [InlineData("RelayState", "RelayState")]
+        [InlineData("RelayState", "relaystate")]
         [InlineData("SigAlg", "SigAlg")]
         [InlineData("Signature", "Signature")]
         [InlineData("SAMLRequest", "SAMLResponse")]
@@ -55,6 +56,20 @@ namespace ITfoxtec.Identity.Saml2.Mvc.Tests
             request.Form.Add(first, "a");
             request.Form.Add(second, "a");
             Assert.Throws<InvalidDataException>(() => request.ToGenericHttpRequest());
+        }
+
+        [Fact]
+        public void PostIgnoresFieldsGroupedUnderIncorrectSpelling()
+        {
+            var request = new WebRequest("POST", "");
+            request.Form.Add(HttpUtility.ParseQueryString("SAMLart=artifact&relaystate=a&RelayState=b&samlrequest=a&SAMLRequest=b"));
+            var incoming = request.ToGenericHttpRequest();
+            Assert.False(incoming.Binding.IsRequest(incoming));
+            var binding = new Saml2ArtifactBinding();
+            var received = new Saml2ArtifactResolve(new Saml2Configuration());
+            binding.ReadSamlResponse(incoming, received);
+            Assert.Equal("artifact", received.Artifact);
+            Assert.Null(binding.RelayState);
         }
 
         [Fact]

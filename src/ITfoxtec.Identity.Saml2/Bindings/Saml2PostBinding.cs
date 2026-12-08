@@ -113,6 +113,7 @@ namespace ITfoxtec.Identity.Saml2
             if (!"POST".Equals(request.Method, StringComparison.InvariantCultureIgnoreCase))
                 throw new InvalidSaml2BindingException("Not POST binding (HTTP POST).");
 
+            request.ValidateSaml2FormParameters();
             if (!request.Form.AllKeys.Contains(messageName))
                 throw new Saml2BindingException("HTTP Form does not contain " + messageName);
 
@@ -128,6 +129,7 @@ namespace ITfoxtec.Identity.Saml2
 
         protected override bool IsRequestResponseInternal(HttpRequest request, string messageName)
         {
+            request.ValidateSaml2FormParameters();
             return (request.Form?.AllKeys?.Contains(messageName)).GetValueOrDefault(false);
         }
     }

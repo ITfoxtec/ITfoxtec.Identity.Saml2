@@ -1,5 +1,4 @@
 ﻿using System.Collections.Specialized;
-using System.Linq;
 using Microsoft.AspNetCore.Http;
 using System.Collections.Generic;
 using Microsoft.Extensions.Primitives;
@@ -53,6 +52,7 @@ namespace ITfoxtec.Identity.Saml2.MvcCore
             samlHttpRequest.Query = ToNameValueCollection(request.Query);
             if (isPost)
             {
+                samlHttpRequest.ValidateSaml2FormParameters();
                 samlHttpRequest.Binding = new Saml2PostBinding();
             }
             else if (samlHttpRequest.HasSaml2QueryParameter(Saml2Constants.Message.SamlArt))
@@ -103,7 +103,14 @@ namespace ITfoxtec.Identity.Saml2.MvcCore
             var nv = new NameValueCollection();
             foreach (var item in items)
             {
-                nv.Add(item.Key, item.Value.First());
+                if (item.Value.Count == 0)
+                {
+                    throw new InvalidOperationException("The HTTP field has no values.");
+                }
+                for (var i = 0; i < item.Value.Count; i++)
+                {
+                    nv.Add(item.Key, item.Value[i] ?? string.Empty);
+                }
             }
             return nv;
         }

@@ -439,7 +439,7 @@ namespace ITfoxtec.Identity.Saml2.Tests.Bindings
 #endif
             }
 
-            // Mirror the MVC Core adapter's first-value treatment of duplicate query keys.
+            // Exercise a custom adapter that keeps only the first value of each query key.
             var parsed = HttpUtility.ParseQueryString(query);
             var firstValues = new NameValueCollection();
             foreach (var key in parsed.AllKeys)
