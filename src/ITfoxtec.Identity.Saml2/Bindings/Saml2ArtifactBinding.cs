@@ -96,6 +96,7 @@ namespace ITfoxtec.Identity.Saml2
 
         private Saml2Request ReadPost(HttpRequest request, Saml2ArtifactResolve saml2ArtifactResolve, string messageName, bool validate, bool detectReplayedTokens)
         {
+            request.ValidateSaml2FormParameters();
             if (!request.Form.AllKeys.Contains(messageName))
                 throw new Saml2BindingException("HTTP Form does not contain " + messageName);
 
@@ -120,6 +121,7 @@ namespace ITfoxtec.Identity.Saml2
             }
             else if ("POST".Equals(request.Method, StringComparison.InvariantCultureIgnoreCase))
             {
+                request.ValidateSaml2FormParameters();
                 return (request.Form?.AllKeys?.Contains(messageName)).GetValueOrDefault(false);
             }
             else

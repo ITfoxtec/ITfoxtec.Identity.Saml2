@@ -111,6 +111,41 @@ namespace ITfoxtec.Identity.Saml2.Tests.Bindings
             Assert.Equal(includeRelayState ? RelayState : null, incoming.RelayState);
         }
 
+        [Theory]
+        [InlineData("AuthnRequest", "SAMLRequest")]
+        [InlineData("AuthnRequest", "SAMLResponse")]
+        [InlineData("AuthnRequest", "RelayState")]
+        [InlineData("LogoutResponse", "SAMLResponse")]
+        [InlineData("LogoutResponse", "SAMLRequest")]
+        [InlineData("LogoutResponse", "SAMLart")]
+        [InlineData("LogoutResponse", "SigAlg")]
+        [InlineData("LogoutResponse", "Signature")]
+        public void PostBindingRejectsAmbiguousFormFields(string kind, string addedField)
+        {
+            using var certificate = TestCertificates.CreateRsa();
+            var message = CreateMessage(kind, certificate);
+            var outgoing = new Saml2PostBinding();
+            BindPost(outgoing, message);
+            var name = ParameterName(kind);
+            var form = new NameValueCollection { [name] = Convert.ToBase64String(Encoding.UTF8.GetBytes(outgoing.XmlDocument.OuterXml)) };
+            if (addedField != "SAMLRequest" && addedField != "SAMLResponse")
+            {
+                form.Add(addedField, "one");
+            }
+            form.Add(addedField, "two");
+
+            var request = new HttpRequest { Method = "POST", Form = form };
+            var binding = new Saml2PostBinding();
+            var config = Receiver(kind, certificate);
+            Assert.Multiple(
+                () => Assert.Throws<InvalidDataException>(() => binding.IsRequest(request)),
+                () => Assert.Throws<InvalidDataException>(() => binding.IsResponse(request)),
+                () => Assert.Throws<InvalidDataException>(() => name == "SAMLRequest"
+                    ? binding.ReadSamlRequest(request, new Saml2AuthnRequest(config))
+                    : binding.ReadSamlResponse(request, new Saml2LogoutResponse(config))),
+                () => Assert.Throws<InvalidDataException>(() => Unbind(binding, request, kind, config)));
+        }
+
         [Fact]
         public void PostPreservesDestinationQueryParametersInFormAction()
         {

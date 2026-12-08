@@ -41,6 +41,48 @@ namespace ITfoxtec.Identity.Saml2.Mvc.Tests
             Assert.Throws<InvalidDataException>(() => request.ToGenericHttpRequest());
         }
 
+        [Theory]
+        [InlineData("SAMLRequest", "SAMLRequest")]
+        [InlineData("SAMLResponse", "SAMLResponse")]
+        [InlineData("SAMLart", "SAMLart")]
+        [InlineData("RelayState", "RelayState")]
+        [InlineData("RelayState", "relaystate")]
+        [InlineData("SigAlg", "SigAlg")]
+        [InlineData("Signature", "Signature")]
+        [InlineData("SAMLRequest", "SAMLResponse")]
+        public void PostAdapterRejectsAmbiguousFormFields(string first, string second)
+        {
+            var request = new WebRequest("POST", "");
+            request.Form.Add(first, "a");
+            request.Form.Add(second, "a");
+            Assert.Throws<InvalidDataException>(() => request.ToGenericHttpRequest());
+        }
+
+        [Fact]
+        public void PostIgnoresFieldsGroupedUnderIncorrectSpelling()
+        {
+            var request = new WebRequest("POST", "");
+            request.Form.Add(HttpUtility.ParseQueryString("SAMLart=artifact&relaystate=a&RelayState=b&samlrequest=a&SAMLRequest=b"));
+            var incoming = request.ToGenericHttpRequest();
+            Assert.False(incoming.Binding.IsRequest(incoming));
+            var binding = new Saml2ArtifactBinding();
+            var received = new Saml2ArtifactResolve(new Saml2Configuration());
+            binding.ReadSamlResponse(incoming, received);
+            Assert.Equal("artifact", received.Artifact);
+            Assert.Null(binding.RelayState);
+        }
+
+        [Fact]
+        public void PostAdapterAllowsRepeatedUnrelatedFieldsAndLiteralComma()
+        {
+            var request = new WebRequest("POST", "");
+            request.Form.Add("option", "one");
+            request.Form.Add("option", "two");
+            request.Form.Add("RelayState", "one,two");
+
+            Assert.Equal("one,two", request.ToGenericHttpRequest(validate: true).Form["RelayState"]);
+        }
+
         [Fact]
         public void GetQueryLengthIsCheckedBeforeBindingSelection()
         {

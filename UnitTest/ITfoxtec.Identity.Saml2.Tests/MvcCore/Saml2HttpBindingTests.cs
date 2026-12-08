@@ -38,6 +38,86 @@ namespace ITfoxtec.Identity.Saml2.Tests.MvcCore
             Assert.Throws<InvalidDataException>(() => request.ToGenericHttpRequest());
         }
 
+        [Theory]
+        [InlineData("SAMLRequest", "SAMLRequest")]
+        [InlineData("SAMLResponse", "SAMLResponse")]
+        [InlineData("SAMLart", "SAMLart")]
+        [InlineData("RelayState", "RelayState")]
+        [InlineData("SigAlg", "SigAlg")]
+        [InlineData("Signature", "Signature")]
+        [InlineData("SAMLRequest", "SAMLResponse")]
+        public async Task PostAdapterRejectsAmbiguousFormFields(string first, string second)
+        {
+            var request = new DefaultHttpContext().Request;
+            request.Method = "POST";
+            request.ContentType = "application/x-www-form-urlencoded";
+            request.Body = new MemoryStream(Encoding.UTF8.GetBytes($"{first}=a&{second}=a"));
+            await request.ReadFormAsync();
+
+            var asyncError = await Record.ExceptionAsync(() => request.ToGenericHttpRequestAsync());
+            Assert.Multiple(
+                () => Assert.IsType<InvalidDataException>(asyncError),
+                () => Assert.Throws<InvalidDataException>(() => request.ToGenericHttpRequest()));
+        }
+
+        [Fact]
+        public void PostAdapterPreservesRepeatedQueryAndFormValuesAndLiteralComma()
+        {
+            var request = new DefaultHttpContext().Request;
+            request.Method = "POST";
+            request.QueryString = new QueryString("?RelayState=first&RelayState=&RelayState=second");
+            request.Form = new FormCollection(new Dictionary<string, StringValues>
+            {
+                ["option"] = new StringValues(new[] { "one", "", "two" }),
+                ["RelayState"] = "one,two"
+            });
+
+            var result = request.ToGenericHttpRequest(validate: true);
+            Assert.Equal("one,two", result.Form["RelayState"]);
+            Assert.Equal(new[] { "one", "", "two" }, result.Form.GetValues("option"));
+            Assert.Equal(new[] { "first", "", "second" }, result.Query.GetValues("RelayState"));
+        }
+
+        [Theory]
+        [InlineData("RelayState", "relaystate", false, true)]
+        [InlineData("relaystate", "RelayState", false, false)]
+        [InlineData("relaystate", "RELAYSTATE", false, false)]
+        [InlineData("RelayState", "relaystate", true, true)]
+        [InlineData("relaystate", "RelayState", true, false)]
+        [InlineData("samlrequest", "SAMLRequest", false, false)]
+        [InlineData("SAMLRequest", "samlrequest", false, true)]
+        public async Task PostUsesTheSpellingRetainedByAspNetCore(string first, string second, bool multipart, bool rejectDuplicate)
+        {
+            var body = multipart
+                ? "--test\r\nContent-Disposition: form-data; name=\"SAMLart\"\r\n\r\nartifact\r\n" +
+                  $"--test\r\nContent-Disposition: form-data; name=\"{first}\"\r\n\r\none\r\n" +
+                  $"--test\r\nContent-Disposition: form-data; name=\"{second}\"\r\n\r\ntwo\r\n--test--\r\n"
+                : $"SAMLart=artifact&{first}=one&{second}=two";
+            var request = new DefaultHttpContext().Request;
+            request.Method = "POST";
+            request.ContentType = multipart ? "multipart/form-data; boundary=test" : "application/x-www-form-urlencoded";
+            request.Body = new MemoryStream(Encoding.UTF8.GetBytes(body));
+
+            var form = await request.ReadFormAsync();
+            var field = Assert.Single(form, item => item.Key != "SAMLart");
+            Assert.Equal(first, field.Key);
+            Assert.Equal(new[] { "one", "two" }, field.Value.ToArray());
+            if (rejectDuplicate)
+            {
+                await Assert.ThrowsAsync<InvalidDataException>(() => request.ToGenericHttpRequestAsync());
+                Assert.Throws<InvalidDataException>(() => request.ToGenericHttpRequest());
+                return;
+            }
+
+            var incoming = await request.ToGenericHttpRequestAsync();
+            Assert.False(incoming.Binding.IsRequest(incoming));
+            var binding = new Saml2ArtifactBinding();
+            var received = new Saml2ArtifactResolve(new Saml2Configuration());
+            binding.ReadSamlResponse(incoming, received);
+            Assert.Equal("artifact", received.Artifact);
+            Assert.Null(binding.RelayState);
+        }
+
         [Fact]
         public async Task GetQueryLengthIsCheckedBeforeBindingSelection()
         {

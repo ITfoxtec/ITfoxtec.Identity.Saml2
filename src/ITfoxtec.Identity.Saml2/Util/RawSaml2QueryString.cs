@@ -11,16 +11,6 @@ namespace ITfoxtec.Identity.Saml2.Util
     {
         private readonly Dictionary<string, string> queryValues = new Dictionary<string, string>(StringComparer.Ordinal);
 
-        private static readonly HashSet<string> securityParameters = new HashSet<string>(StringComparer.Ordinal)
-        {
-            Saml2Constants.Message.SamlRequest,
-            Saml2Constants.Message.SamlResponse,
-            Saml2Constants.Message.SamlArt,
-            Saml2Constants.Message.RelayState,
-            Saml2Constants.Message.SigAlg,
-            Saml2Constants.Message.Signature
-        };
-
         /// <summary>Gets the name of the expected SAML message parameter.</summary>
         public string MessageName { get; }
 
@@ -44,7 +34,7 @@ namespace ITfoxtec.Identity.Saml2.Util
             {
                 var separator = parameter.IndexOf('=');
                 var rawName = separator < 0 ? parameter : parameter.Substring(0, separator);
-                if (!securityParameters.Contains(rawName))
+                if (!rawName.IsBindingParameter())
                 {
                     continue;
                 }

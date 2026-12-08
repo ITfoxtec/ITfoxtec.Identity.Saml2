@@ -1,4 +1,7 @@
 ﻿using System.Collections.Specialized;
+using System.IO;
+using System.Linq;
+using ITfoxtec.Identity.Saml2.Schemas;
 using ITfoxtec.Identity.Saml2.Util;
 
 namespace ITfoxtec.Identity.Saml2.Http
@@ -45,6 +48,22 @@ namespace ITfoxtec.Identity.Saml2.Http
         /// Get or set the request body as a Form value collection.
         /// </summary>
         public NameValueCollection Form { get; set; }
+
+        /// <summary>Rejects multiple values for an exactly named SAML form field or a form containing both a SAML request and a response.</summary>
+        public void ValidateSaml2FormParameters()
+        {
+            var names = Form?.AllKeys;
+            if (names == null)
+            {
+                return;
+            }
+
+            if ((names.Contains(Saml2Constants.Message.SamlRequest) && names.Contains(Saml2Constants.Message.SamlResponse)) ||
+                names.Any(name => name.IsBindingParameter() && Form.GetValues(name)?.Length > 1))
+            {
+                throw new InvalidDataException("Ambiguous SAML form fields.");
+            }
+        }
 
         /// <summary>
         /// Get or set the request body as a string.

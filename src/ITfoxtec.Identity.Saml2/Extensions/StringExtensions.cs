@@ -1,5 +1,6 @@
 ﻿using System.IO;
 using System.Xml;
+using ITfoxtec.Identity.Saml2.Schemas;
 
 namespace ITfoxtec.Identity.Saml2
 {
@@ -22,6 +23,13 @@ namespace ITfoxtec.Identity.Saml2
                 xmlDocument.Load(xmlReader);
                 return xmlDocument;
             }
+        }
+
+        internal static bool IsBindingParameter(this string name)
+        {
+            return name == Saml2Constants.Message.SamlRequest || name == Saml2Constants.Message.SamlResponse ||
+                name == Saml2Constants.Message.SamlArt || name == Saml2Constants.Message.RelayState ||
+                name == Saml2Constants.Message.SigAlg || name == Saml2Constants.Message.Signature;
         }
     }
 }
