@@ -6,7 +6,8 @@ using System.Net;
 
 namespace ITfoxtec.Identity.Saml2.Util
 {
-    internal class RawSaml2QueryString
+    /// <summary>Reads SAML binding parameters from a query string while preserving their original encoding.</summary>
+    public sealed class RawSaml2QueryString
     {
         private readonly Dictionary<string, string> queryValues = new Dictionary<string, string>(StringComparer.Ordinal);
 
@@ -20,8 +21,12 @@ namespace ITfoxtec.Identity.Saml2.Util
             Saml2Constants.Message.Signature
         };
 
-        public string MessageName { get; private set; }
+        /// <summary>Gets the name of the expected SAML message parameter.</summary>
+        public string MessageName { get; }
 
+        /// <summary>Parses the SAML parameters in an HTTP query string.</summary>
+        /// <param name="queryString">The raw query string, including the leading question mark when present.</param>
+        /// <param name="messageName">The name of the expected SAML message parameter.</param>
         public RawSaml2QueryString(string queryString, string messageName)
         {
             MessageName = messageName;
@@ -72,18 +77,20 @@ namespace ITfoxtec.Identity.Saml2.Util
             return this;
         }
 
+        /// <summary>Checks whether the query contains the named SAML parameter.</summary>
         public bool Contains(string key)
         {
             return queryValues.ContainsKey(key);
         }
 
+        /// <summary>Returns the URL-decoded value of a SAML parameter, or null if the parameter is absent.</summary>
         public string GetDecodedValue(string key)
         {
             string value;
             return queryValues.TryGetValue(key, out value) ? WebUtility.UrlDecode(value) : null;
         }
 
-        public string SignedQueryString
+        internal string SignedQueryString
         {
             get
             {

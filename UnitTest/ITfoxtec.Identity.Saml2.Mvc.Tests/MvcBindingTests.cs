@@ -34,6 +34,38 @@ namespace ITfoxtec.Identity.Saml2.Mvc.Tests
             Assert.Equal(method == "POST" ? "response" : null, result.Form?["SAMLResponse"]);
         }
 
+        [Fact]
+        public void GetQueryLengthIsCheckedBeforeBindingSelection()
+        {
+            var atLimit = new WebRequest("GET", "?SAMLart=".PadRight(Saml2Constants.RequestResponseMaxLength, 'x'));
+            Assert.IsType<Saml2ArtifactBinding>(atLimit.ToGenericHttpRequest(validate: true).Binding);
+
+            // A missing value separator would fail binding selection if the parser ran first.
+            var overLimit = new WebRequest("GET", "?SAMLart&padding=".PadRight(Saml2Constants.RequestResponseMaxLength + 1, 'x'));
+            Assert.Throws<Saml2RequestException>(() => overLimit.ToGenericHttpRequest(validate: true));
+        }
+
+        [Theory]
+        [InlineData(0)]
+        [InlineData(1)]
+        public void PostFormLimitCountsOnlyQueryAndFieldNames(int excess)
+        {
+            const string fieldName = "SAMLResponse";
+            var query = "?tenant=".PadRight(Saml2Constants.RequestResponseMaxLength - fieldName.Length + excess, 'x');
+            var response = new string('A', Saml2Constants.RequestResponseMaxLength + 4);
+            var request = new WebRequest("POST", query);
+            request.Form.Add(fieldName, response);
+
+            if (excess == 0)
+            {
+                Assert.Equal(response, request.ToGenericHttpRequest(validate: true).Form[fieldName]);
+            }
+            else
+            {
+                Assert.Throws<Saml2RequestException>(() => request.ToGenericHttpRequest(validate: true));
+            }
+        }
+
         [Theory]
         [InlineData(0)]
         [InlineData(1)]
@@ -119,14 +151,13 @@ namespace ITfoxtec.Identity.Saml2.Mvc.Tests
             public WebRequest(string method, string query, string body = "")
             {
                 HttpMethod = method;
-                Url = new Uri(Endpoint, query);
                 RawUrl = Endpoint.AbsolutePath + query;
                 QueryString = HttpUtility.ParseQueryString(query);
                 InputStream = new MemoryStream(Encoding.UTF8.GetBytes(body));
             }
 
             public override string HttpMethod { get; }
-            public override Uri Url { get; }
+            public override Uri Url => new Uri(Endpoint, RawUrl);
             public override string RawUrl { get; }
             public override NameValueCollection QueryString { get; }
             public override NameValueCollection Form { get; } = new NameValueCollection();

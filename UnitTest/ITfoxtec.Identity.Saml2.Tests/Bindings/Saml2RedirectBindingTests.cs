@@ -3,6 +3,7 @@ using ITfoxtec.Identity.Saml2.Cryptography;
 using ITfoxtec.Identity.Saml2.Http;
 using ITfoxtec.Identity.Saml2.Schemas;
 using ITfoxtec.Identity.Saml2.Tests.Cryptography;
+using ITfoxtec.Identity.Saml2.Util;
 using System.Security.Claims;
 using System.Security.Cryptography.X509Certificates;
 using System.ServiceModel.Security;
@@ -69,13 +70,20 @@ namespace ITfoxtec.Identity.Saml2.Tests.Bindings
         }
 
         [Fact]
-        public void SignedRedirectRequiresATrustedSigningKey()
+        public void SignedRedirectCallsReadOverrideOnlyAfterSignatureValidation()
         {
             using var signing = TestCertificates.CreateRsa();
             using var other = TestCertificates.CreateRsa();
             var sender = new Saml2Configuration { Issuer = "urn:test:sp", SingleLogoutDestination = Logout, SigningCertificate = signing };
             var http = Get(new Saml2RedirectBinding().Bind(new Saml2LogoutRequest(sender)).RedirectLocation);
-            Assert.Throws<InvalidSignatureException>(() => new Saml2RedirectBinding().Unbind(http, new Saml2LogoutRequest(Receiver(other, sender.Issuer))));
+            var binding = new TrackingRedirectBinding();
+            Assert.Throws<InvalidSignatureException>(() => binding.Unbind(http, new Saml2LogoutRequest(Receiver(other, sender.Issuer))));
+            Assert.False(binding.ReadCalled);
+
+            var received = binding.Unbind(http, new Saml2LogoutRequest(Receiver(signing, sender.Issuer)));
+            Assert.True(binding.ReadCalled);
+            Assert.Equal(sender.Issuer, received.Issuer);
+            Assert.Throws<Saml2BindingException>(() => binding.ReadSamlRequest(http, received));
         }
 
         [Fact]
@@ -127,6 +135,19 @@ namespace ITfoxtec.Identity.Saml2.Tests.Bindings
         private static HttpRequest Get(Uri location)
         {
             return new HttpRequest { Method = "GET", QueryString = location.Query, Query = HttpUtility.ParseQueryString(location.Query) };
+        }
+
+        private sealed class TrackingRedirectBinding : Saml2RedirectBinding
+        {
+            public bool ReadCalled { get; private set; }
+
+            protected override Saml2Request Read(HttpRequest request, Saml2Request saml2RequestResponse, string messageName, bool validate, bool detectReplayedTokens, RawSaml2QueryString rawQuery)
+            {
+                ReadCalled = true;
+                // Unbind must use its parsed query even if the override changes the HTTP request.
+                request.QueryString = string.Empty;
+                return base.Read(request, saml2RequestResponse, messageName, validate, detectReplayedTokens, rawQuery);
+            }
         }
     }
 }

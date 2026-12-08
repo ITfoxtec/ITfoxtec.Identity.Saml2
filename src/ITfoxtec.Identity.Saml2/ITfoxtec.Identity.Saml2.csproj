@@ -22,7 +22,6 @@
     <SignAssembly>true</SignAssembly>
     <AssemblyOriginatorKeyFile>ITfoxtec.SAML2.snk</AssemblyOriginatorKeyFile>
     <DelaySign>false</DelaySign>
-    <SamlPublicKey>0024000004800000940000000602000000240000525341310004000001000100A195518BF3A05811AEC0B1071A0BB8B892ED77DA54B60CAF27A915949CF4D9F11F00C5CB62DF3E2663D7F73144E6A0F9560853B783A514165D86824F71EF2AAD9C66031D59FD7996069A26429417624E7DBCD8017B14858447C3A3CE63652E3704CC89CF8E8F5388CE5D187C76A09B48BCA285BA5C43E2E8BA660D8BDFE137D2</SamlPublicKey>
     <PackageProjectUrl>https://www.foxids.com/components/identitysaml2</PackageProjectUrl>
     <RepositoryUrl>https://github.com/ITfoxtec/ITfoxtec.Identity.Saml2</RepositoryUrl>
     <NuGetAudit>true</NuGetAudit>
@@ -31,10 +30,6 @@
 
   <ItemGroup>
     <None Include="README.md" Pack="true" PackagePath="\" />
-    <InternalsVisibleTo Include="ITfoxtec.Identity.Saml2.Mvc" PublicKey="$(SamlPublicKey)" Condition="'$(SignAssembly)' == 'true'" />
-    <InternalsVisibleTo Include="ITfoxtec.Identity.Saml2.MvcCore" PublicKey="$(SamlPublicKey)" Condition="'$(SignAssembly)' == 'true'" />
-    <InternalsVisibleTo Include="ITfoxtec.Identity.Saml2.Mvc" Condition="'$(SignAssembly)' != 'true'" />
-    <InternalsVisibleTo Include="ITfoxtec.Identity.Saml2.MvcCore" Condition="'$(SignAssembly)' != 'true'" />
   </ItemGroup>
 
   <ItemGroup Condition=" '$(TargetFramework)' == 'net11.0'">

@@ -29,6 +29,43 @@ namespace ITfoxtec.Identity.Saml2.Tests.MvcCore
             Assert.Equal(method == "POST" ? "response" : null, result.Form?["SAMLResponse"]);
         }
 
+        [Fact]
+        public async Task GetQueryLengthIsCheckedBeforeBindingSelection()
+        {
+            var request = new DefaultHttpContext().Request;
+            request.Method = "GET";
+            request.QueryString = new QueryString("?SAMLart=".PadRight(Saml2Constants.RequestResponseMaxLength, 'x'));
+            Assert.IsType<Saml2ArtifactBinding>(request.ToGenericHttpRequest(validate: true).Binding);
+
+            // A missing value separator would fail binding selection if the parser ran first.
+            request.QueryString = new QueryString("?SAMLart&padding=".PadRight(Saml2Constants.RequestResponseMaxLength + 1, 'x'));
+            Assert.Throws<Saml2RequestException>(() => request.ToGenericHttpRequest(validate: true));
+            await Assert.ThrowsAsync<Saml2RequestException>(() => request.ToGenericHttpRequestAsync(validate: true));
+        }
+
+        [Theory]
+        [InlineData(0)]
+        [InlineData(1)]
+        public void PostFormLimitCountsOnlyQueryAndFieldNames(int excess)
+        {
+            const string fieldName = "SAMLResponse";
+            var query = "?tenant=".PadRight(Saml2Constants.RequestResponseMaxLength - fieldName.Length + excess, 'x');
+            var response = new string('A', Saml2Constants.RequestResponseMaxLength + 4);
+            var request = new DefaultHttpContext().Request;
+            request.Method = "POST";
+            request.QueryString = new QueryString(query);
+            request.Form = new FormCollection(new Dictionary<string, StringValues> { [fieldName] = response });
+
+            if (excess == 0)
+            {
+                Assert.Equal(response, request.ToGenericHttpRequest(validate: true).Form[fieldName]);
+            }
+            else
+            {
+                Assert.Throws<Saml2RequestException>(() => request.ToGenericHttpRequest(validate: true));
+            }
+        }
+
         [Theory]
         [InlineData(0)]
         [InlineData(1)]

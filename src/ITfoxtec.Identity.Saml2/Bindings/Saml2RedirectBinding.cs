@@ -114,11 +114,7 @@ namespace ITfoxtec.Identity.Saml2
                 {
                     throw new Saml2BindingException("HTTP Query String does not contain " + Saml2Constants.Message.SigAlg);
                 }
-            }
 
-            if ((!(saml2RequestResponse is Saml2AuthnRequest) || saml2RequestResponse.Config.SignAuthnRequest) &&
-                saml2RequestResponse.SignatureValidationCertificates != null && saml2RequestResponse.SignatureValidationCertificates.Count() > 0)
-            {
                 var actualSignatureAlgorithm = rawQuery.GetDecodedValue(Saml2Constants.Message.SigAlg);
                 Cryptography.SignatureAlgorithm.ValidateAlgorithm(actualSignatureAlgorithm);
                 if (!saml2RequestResponse.SignatureValidationAlgorithms.Contains(actualSignatureAlgorithm, StringComparer.InvariantCulture))
@@ -135,16 +131,12 @@ namespace ITfoxtec.Identity.Saml2
             return Read(request, saml2RequestResponse, messageName, false, true, rawQuery);
         }
 
-        protected override Saml2Request Read(HttpRequest request, Saml2Request saml2RequestResponse, string messageName, bool validate, bool detectReplayedTokens)
+        protected override Saml2Request Read(HttpRequest request, Saml2Request saml2RequestResponse, string messageName, bool validate, bool detectReplayedTokens, RawSaml2QueryString rawQuery)
         {
             if (!"GET".Equals(request.Method, StringComparison.InvariantCultureIgnoreCase))
                 throw new InvalidSaml2BindingException("Not redirect binding (HTTP GET).");
 
-            return Read(request, saml2RequestResponse, messageName, validate, detectReplayedTokens, new RawSaml2QueryString(request.QueryString, messageName));
-        }
-
-        private Saml2Request Read(HttpRequest request, Saml2Request saml2RequestResponse, string messageName, bool validate, bool detectReplayedTokens, RawSaml2QueryString rawQuery)
-        {
+            rawQuery = rawQuery ?? new RawSaml2QueryString(request.QueryString, messageName);
             if (!rawQuery.Contains(messageName))
             {
                 throw new Saml2BindingException("HTTP Query String does not contain " + messageName);

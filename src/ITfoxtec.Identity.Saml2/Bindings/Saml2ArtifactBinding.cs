@@ -50,7 +50,7 @@ namespace ITfoxtec.Identity.Saml2
         {
             UnbindInternal(request, saml2Request);
 
-            return Read(request, saml2Request, messageName, true, true);
+            return Read(request, saml2Request, messageName, true, true, null);
         }
 
         /// <summary>
@@ -60,14 +60,14 @@ namespace ITfoxtec.Identity.Saml2
         /// used, the HTTP GET method is used to deliver the message, while POST is used with form encoding. 
         /// All endpoints that support this binding MUST support both techniques.
         /// </summary>
-        protected override Saml2Request Read(HttpRequest request, Saml2Request saml2Request, string messageName, bool validate, bool detectReplayedTokens)
+        protected override Saml2Request Read(HttpRequest request, Saml2Request saml2Request, string messageName, bool validate, bool detectReplayedTokens, RawSaml2QueryString rawQuery)
         {
             if (!(saml2Request is Saml2ArtifactResolve saml2ArtifactResolve))
                 throw new ArgumentException("Only Saml2ArtifactResolve is supported");
 
             if ("GET".Equals(request.Method, StringComparison.InvariantCultureIgnoreCase))
             {
-                return ReadGet(request, saml2ArtifactResolve, messageName, validate, detectReplayedTokens);
+                return ReadGet(rawQuery ?? new RawSaml2QueryString(request.QueryString, messageName), saml2ArtifactResolve, messageName, validate);
             }
             else if ("POST".Equals(request.Method, StringComparison.InvariantCultureIgnoreCase))
             {
@@ -77,9 +77,8 @@ namespace ITfoxtec.Identity.Saml2
                 throw new InvalidSaml2BindingException("Not HTTP GET or HTTP POST Method.");
         }
 
-        private Saml2Request ReadGet(HttpRequest request, Saml2ArtifactResolve saml2ArtifactResolve, string messageName, bool validate, bool detectReplayedTokens)
+        private Saml2Request ReadGet(RawSaml2QueryString rawQuery, Saml2ArtifactResolve saml2ArtifactResolve, string messageName, bool validate)
         {
-            var rawQuery = new RawSaml2QueryString(request.QueryString, messageName);
             if (!rawQuery.Contains(messageName))
             {
                 throw new Saml2BindingException("HTTP Query String does not contain " + messageName);

@@ -18,30 +18,14 @@ namespace ITfoxtec.Identity.Saml2.Mvc
         {
             var rawUrl = request.RawUrl;
             var queryStart = rawUrl.IndexOf('?');
+            var isPost = "POST".Equals(request.HttpMethod, StringComparison.InvariantCultureIgnoreCase);
             var samlHttpRequest = new Http.HttpRequest
             {
                 Method = request.HttpMethod,
                 QueryString = queryStart < 0 ? string.Empty : rawUrl.Substring(queryStart),
-                Query = request.QueryString,
-                Body = ReadBody(request, readBodyAsString)
+                Body = ReadBody(request, readBodyAsString),
+                Form = isPost ? request.Form : null
             };
-
-            if ("POST".Equals(request.HttpMethod, StringComparison.InvariantCultureIgnoreCase))
-            {
-                samlHttpRequest.Form = request.Form;
-                samlHttpRequest.Binding = new Saml2PostBinding();
-            }
-            else
-            {
-                if (new RawSaml2QueryString(samlHttpRequest.QueryString, Saml2Constants.Message.SamlArt).Contains(Saml2Constants.Message.SamlArt))
-                {
-                    samlHttpRequest.Binding = new Saml2ArtifactBinding();
-                }
-                else
-                {
-                    samlHttpRequest.Binding = new Saml2RedirectBinding();
-                }
-            }
 
             if (validate)
             {
@@ -74,6 +58,19 @@ namespace ITfoxtec.Identity.Saml2.Mvc
                 {
                     throw new Saml2RequestException($"Invalid SAML 2.0 request/response with a length of {length}, max length {Saml2Constants.RequestResponseMaxLength}.");
                 }
+            }
+            samlHttpRequest.Query = request.QueryString;
+            if (isPost)
+            {
+                samlHttpRequest.Binding = new Saml2PostBinding();
+            }
+            else if (new RawSaml2QueryString(samlHttpRequest.QueryString, Saml2Constants.Message.SamlArt).Contains(Saml2Constants.Message.SamlArt))
+            {
+                samlHttpRequest.Binding = new Saml2ArtifactBinding();
+            }
+            else
+            {
+                samlHttpRequest.Binding = new Saml2RedirectBinding();
             }
             return samlHttpRequest;
         }
