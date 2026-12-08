@@ -93,18 +93,29 @@ namespace ITfoxtec.Identity.Saml2
         {
             UnbindInternal(request, saml2RequestResponse);
 
-            var query = ReadQuery(request, messageName);
+            if (!"GET".Equals(request.Method, StringComparison.InvariantCultureIgnoreCase))
+                throw new InvalidSaml2BindingException("Not redirect binding (HTTP GET).");
+
+            var rawQuery = new RawSaml2QueryString(request.QueryString, messageName);
+            if (!rawQuery.Contains(messageName))
+            {
+                throw new Saml2BindingException("HTTP Query String does not contain " + messageName);
+            }
 
             if ((!(saml2RequestResponse is Saml2AuthnRequest) || saml2RequestResponse.Config.SignAuthnRequest) &&
                 saml2RequestResponse.SignatureValidationCertificates != null && saml2RequestResponse.SignatureValidationCertificates.Count() > 0)
             {
-                if (!query.Contains(Saml2Constants.Message.Signature))
+                if (!rawQuery.Contains(Saml2Constants.Message.Signature))
+                {
                     throw new Saml2BindingException("HTTP Query String does not contain " + Saml2Constants.Message.Signature);
+                }
 
-                if (!query.Contains(Saml2Constants.Message.SigAlg))
+                if (!rawQuery.Contains(Saml2Constants.Message.SigAlg))
+                {
                     throw new Saml2BindingException("HTTP Query String does not contain " + Saml2Constants.Message.SigAlg);
+                }
 
-                var actualSignatureAlgorithm = query.GetValue(Saml2Constants.Message.SigAlg);
+                var actualSignatureAlgorithm = rawQuery.GetDecodedValue(Saml2Constants.Message.SigAlg);
                 Cryptography.SignatureAlgorithm.ValidateAlgorithm(actualSignatureAlgorithm);
                 if (!saml2RequestResponse.SignatureValidationAlgorithms.Contains(actualSignatureAlgorithm, StringComparer.InvariantCulture))
                 {
@@ -113,11 +124,12 @@ namespace ITfoxtec.Identity.Saml2
                 saml2RequestResponse.SignatureAlgorithm = actualSignatureAlgorithm;
                 SignatureAlgorithm = saml2RequestResponse.SignatureAlgorithm;
 
-                Signature = query.GetValue(Saml2Constants.Message.Signature);
-                ValidateQueryStringSignature(saml2RequestResponse, query.SignedQueryString, Convert.FromBase64String(Signature), saml2RequestResponse.SignatureValidationCertificates);
+                Signature = rawQuery.GetDecodedValue(Saml2Constants.Message.Signature);
+                ValidateQueryStringSignature(saml2RequestResponse, rawQuery, Convert.FromBase64String(Signature), saml2RequestResponse.SignatureValidationCertificates);
             }
 
-            return ReadMessage(query, saml2RequestResponse, false, true);
+            RelayState = rawQuery.GetDecodedValue(Saml2Constants.Message.RelayState);
+            return Read(request.WithRedirectQuery(rawQuery), saml2RequestResponse, messageName, false, true);
         }
 
         protected override Saml2Request Read(HttpRequest request, Saml2Request saml2RequestResponse, string messageName, bool validate, bool detectReplayedTokens)
@@ -132,31 +144,25 @@ namespace ITfoxtec.Identity.Saml2
             if (!"GET".Equals(request.Method, StringComparison.InvariantCultureIgnoreCase))
                 throw new InvalidSaml2BindingException("Not redirect binding (HTTP GET).");
 
-            var query = new RawSaml2QueryString(request.QueryString, messageName);
-            if (!query.Contains(messageName))
-                throw new Saml2BindingException("HTTP Query String does not contain " + messageName);
-
-            return query;
-        }
-
-        private Saml2Request ReadMessage(RawSaml2QueryString query, Saml2Request saml2RequestResponse, bool validate, bool detectReplayedTokens)
-        {
-            if (query.Contains(Saml2Constants.Message.RelayState))
+            var rawQuery = request.RedirectQuery ?? new RawSaml2QueryString(request.QueryString, messageName);
+            if (!rawQuery.Contains(messageName))
             {
-                RelayState = query.GetValue(Saml2Constants.Message.RelayState);
+                throw new Saml2BindingException("HTTP Query String does not contain " + messageName);
             }
 
-            saml2RequestResponse.Read(DecompressResponse(query.GetValue(query.MessageName)), validate, detectReplayedTokens);
+            RelayState = rawQuery.GetDecodedValue(Saml2Constants.Message.RelayState);
+
+            saml2RequestResponse.Read(DecompressResponse(rawQuery.GetDecodedValue(messageName)), validate, detectReplayedTokens);
             XmlDocument = saml2RequestResponse.XmlDocument;
             return saml2RequestResponse;
         }
 
         protected override bool IsRequestResponseInternal(HttpRequest request, string messageName)
         {
-            return (request.Query?.AllKeys?.Contains(messageName)).GetValueOrDefault(false);
+            return request.HasSaml2QueryParameter(messageName);
         }
 
-        private void ValidateQueryStringSignature(Saml2Request saml2RequestResponse, string signedQueryString, byte[] signatureValue, IEnumerable<X509Certificate2> signatureValidationCertificates)
+        private void ValidateQueryStringSignature(Saml2Request saml2RequestResponse, RawSaml2QueryString rawQuery, byte[] signatureValue, IEnumerable<X509Certificate2> signatureValidationCertificates)
         {
             var matchingSignatureValidationCertificates = signatureValidationCertificates.Where(c => c.GetSamlPublicKey(SignatureAlgorithm) != null).ToList();
             if (matchingSignatureValidationCertificates.Count <= 0)
@@ -167,7 +173,7 @@ namespace ITfoxtec.Identity.Saml2
             foreach (var signatureValidationCertificate in matchingSignatureValidationCertificates)
             {
                 var saml2Sign = new Saml2SignedText(signatureValidationCertificate, SignatureAlgorithm);
-                if (saml2Sign.CheckSignature(Encoding.UTF8.GetBytes(signedQueryString), signatureValue))
+                if (saml2Sign.CheckSignature(Encoding.UTF8.GetBytes(rawQuery.SignedQueryString), signatureValue))
                 {
                     // Check if certificate used to sign is valid
                     saml2RequestResponse.IdentityConfiguration.CertificateValidator.Validate(signatureValidationCertificate);

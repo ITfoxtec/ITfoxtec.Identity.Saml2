@@ -1,0 +1,64 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <CompatibilityTarget Condition="'$(CompatibilityTarget)' == ''">net11.0</CompatibilityTarget>
+    <TargetFramework>$(CompatibilityTarget)</TargetFramework>
+    <TargetFramework Condition="'$(CompatibilityTarget)' == 'netstandard2.1'">net11.0</TargetFramework>
+    <LangVersion>12.0</LangVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsTestProject>true</IsTestProject>
+    <IsPackable>false</IsPackable>
+    <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
+    <GenerateBindingRedirectsOutputType>true</GenerateBindingRedirectsOutputType>
+    <SharedTests>../ITfoxtec.Identity.Saml2.Tests</SharedTests>
+    <LegacyFramework Condition="'$(TargetFramework)' == 'net462' or '$(TargetFramework)' == 'net48'">true</LegacyFramework>
+    <LegacyRunner Condition="'$(TargetFramework)' == 'net6.0' or '$(TargetFramework)' == 'net7.0' or '$(TargetFramework)' == 'net462'">true</LegacyRunner>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <Using Include="Xunit" />
+    <AssemblyMetadata Include="CompatibilityTarget" Value="$(CompatibilityTarget)" />
+    <Compile Include="$(SharedTests)/Bindings/Saml2RedirectBindingTests.cs" Link="Bindings/Saml2RedirectBindingTests.cs" />
+    <Compile Include="$(SharedTests)/Bindings/Saml2BindingWireContractTests.cs" Link="Bindings/Saml2BindingWireContractTests.cs" />
+    <Compile Include="$(SharedTests)/Bindings/ArtifactTransportTests.cs" Link="Bindings/ArtifactTransportTests.cs" />
+    <Compile Include="$(SharedTests)/Metadata/PublishedMetadataTests.cs" Link="Metadata/PublishedMetadataTests.cs" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(LegacyRunner)' == 'true'">
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.0" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(LegacyRunner)' != 'true'">
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.1" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(CompatibilityTarget)' == 'netstandard2.1'">
+    <PackageReference Include="ITfoxtec.Identity.Saml2" Version="[$(CompatibilityPackageVersion)]" />
+    <!-- The WCF runtime asset selected by the net11.0 host requires a newer XML package. -->
+    <PackageReference Include="System.Security.Cryptography.Xml" Version="11.0.0" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(CompatibilityTarget)' != 'netstandard2.1'">
+    <ProjectReference Include="../../src/ITfoxtec.Identity.Saml2/ITfoxtec.Identity.Saml2.csproj" />
+    <ProjectReference Include="../../src/ITfoxtec.Identity.Saml2.MvcCore/ITfoxtec.Identity.Saml2.MvcCore.csproj" />
+    <Compile Include="$(SharedTests)/MvcCore/Saml2HttpBindingTests.cs" Link="MvcCore/Saml2HttpBindingTests.cs" />
+    <Compile Include="$(SharedTests)/MvcCore/Saml2SessionTests.cs" Link="MvcCore/Saml2SessionTests.cs" />
+  </ItemGroup>
+  <PropertyGroup Condition="'$(CompatibilityTarget)' == 'netstandard2.1'">
+    <DefineConstants>$(DefineConstants);TEST_NETSTANDARD_ASSET</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(LegacyFramework)' != 'true'">
+    <Compile Include="$(SharedTests)/Cryptography/TestCertificates.cs" Link="Cryptography/TestCertificates.cs" />
+    <FrameworkReference Include="Microsoft.AspNetCore.App" Condition="'$(CompatibilityTarget)' != 'netstandard2.1'" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(LegacyFramework)' == 'true'">
+    <ProjectReference Include="../../src/ITfoxtec.Identity.Saml2.Mvc/ITfoxtec.Identity.Saml2.Mvc.csproj" />
+    <Compile Include="../ITfoxtec.Identity.Saml2.Mvc.Tests/MvcBindingTests.cs" Link="Mvc/MvcBindingTests.cs" />
+    <PackageReference Include="BouncyCastle.Cryptography" Version="2.6.2" />
+    <PackageReference Include="Microsoft.Extensions.Logging" Version="8.0.1" />
+    <Reference Include="System.IdentityModel" />
+    <Reference Include="System.ServiceModel" />
+    <Reference Include="System.Web" />
+  </ItemGroup>
+</Project>
