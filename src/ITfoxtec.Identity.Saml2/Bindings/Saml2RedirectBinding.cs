@@ -134,13 +134,6 @@ namespace ITfoxtec.Identity.Saml2
 
         protected override Saml2Request Read(HttpRequest request, Saml2Request saml2RequestResponse, string messageName, bool validate, bool detectReplayedTokens)
         {
-            return ReadMessage(ReadQuery(request, messageName), saml2RequestResponse, validate, detectReplayedTokens);
-        }
-
-        // The binding parameters are read from the raw query string only, not from request.Query, whose parser can pick
-        // other pairs than the ones the signature covers.
-        private static RawSaml2QueryString ReadQuery(HttpRequest request, string messageName)
-        {
             if (!"GET".Equals(request.Method, StringComparison.InvariantCultureIgnoreCase))
                 throw new InvalidSaml2BindingException("Not redirect binding (HTTP GET).");
 

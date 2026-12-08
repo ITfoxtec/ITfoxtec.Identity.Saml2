@@ -82,7 +82,7 @@ namespace ITfoxtec.Identity.Saml2.Tests.Bindings
 
             var response = new Saml2AuthnResponse(CreateSpConfiguration(idpCertificate));
 
-            Assert.Throws<Saml2BindingException>(() => new Saml2RedirectBinding().Unbind(request, response));
+            Assert.Throws<InvalidSignatureException>(() => new Saml2RedirectBinding().Unbind(request, response));
             Assert.Null(response.ClaimsIdentity);
         }
 
@@ -99,7 +99,7 @@ namespace ITfoxtec.Identity.Saml2.Tests.Bindings
 
             var authnRequest = new Saml2AuthnRequest(CreateIdpConfiguration(spCertificate));
 
-            Assert.Throws<Saml2BindingException>(() => new Saml2RedirectBinding().Unbind(request, authnRequest));
+            Assert.Throws<InvalidSignatureException>(() => new Saml2RedirectBinding().Unbind(request, authnRequest));
             Assert.NotEqual("https://attacker.example.test/acs", authnRequest.AssertionConsumerServiceUrl?.OriginalString);
         }
 
@@ -116,7 +116,7 @@ namespace ITfoxtec.Identity.Saml2.Tests.Bindings
 
             var binding = new Saml2RedirectBinding();
 
-            Assert.Throws<Saml2BindingException>(() => binding.Unbind(request, new Saml2LogoutResponse(CreateSpConfiguration(idpCertificate))));
+            Assert.Throws<InvalidSignatureException>(() => binding.Unbind(request, new Saml2LogoutResponse(CreateSpConfiguration(idpCertificate))));
             Assert.Null(binding.RelayState);
         }
 
@@ -138,7 +138,7 @@ namespace ITfoxtec.Identity.Saml2.Tests.Bindings
 
             var response = new Saml2AuthnResponse(CreateSpConfiguration(idpCertificate));
 
-            Assert.Throws<Saml2BindingException>(() => new Saml2RedirectBinding().Unbind(request, response));
+            Assert.Throws<InvalidDataException>(() => new Saml2RedirectBinding().Unbind(request, response));
             Assert.Null(response.ClaimsIdentity);
         }
 
@@ -229,7 +229,7 @@ namespace ITfoxtec.Identity.Saml2.Tests.Bindings
             using var idpCertificate = CreateCertificate();
             var query = IndependentlySignedQuery("SAMLResponse", CreateAuthnResponseXml(Subject), "app-state", idpCertificate, escapeSignaturePadding: false);
             Assert.EndsWith("=", query, StringComparison.Ordinal);
-            var request = CreateGetRequest($"?tenant=a&{query}&SAMLRequest=ignored&trailing=1", parser);
+            var request = CreateGetRequest($"?tenant=a&{query}&trailing=1", parser);
 
             var binding = new Saml2RedirectBinding();
             var response = new Saml2AuthnResponse(CreateSpConfiguration(idpCertificate));
@@ -237,6 +237,20 @@ namespace ITfoxtec.Identity.Saml2.Tests.Bindings
 
             Assert.Equal(Subject, response.NameId.Value);
             Assert.Equal("app-state", binding.RelayState);
+        }
+
+        [Theory]
+        [InlineData(QueryParser.SystemWeb)]
+        [InlineData(QueryParser.AspNetCore)]
+        public void Unbind_RefusesRequestAndResponseInTheSameQuery(QueryParser parser)
+        {
+            using var idpCertificate = CreateCertificate();
+            var query = IndependentlySignedQuery("SAMLResponse", CreateAuthnResponseXml(Subject), "app-state", idpCertificate, escapeSignaturePadding: false);
+            var request = CreateGetRequest($"?tenant=a&{query}&SAMLRequest=ignored&trailing=1", parser);
+
+            var response = new Saml2AuthnResponse(CreateSpConfiguration(idpCertificate));
+            Assert.Throws<InvalidDataException>(() => new Saml2RedirectBinding().Unbind(request, response));
+            Assert.Null(response.ClaimsIdentity);
         }
 
         [Theory]

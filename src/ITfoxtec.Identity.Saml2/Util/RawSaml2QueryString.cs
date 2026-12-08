@@ -1,4 +1,5 @@
 ﻿using ITfoxtec.Identity.Saml2.Schemas;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Net;
@@ -36,7 +37,7 @@ namespace ITfoxtec.Identity.Saml2.Util
 
             if (queryString[0] != '?')
             {
-                return this;
+                throw new InvalidDataException("Invalid Query String.");
             }
 
             foreach (var parameter in queryString.Substring(1).Split('&'))
@@ -56,16 +57,7 @@ namespace ITfoxtec.Identity.Saml2.Util
 
             if (queryValues.ContainsKey(Saml2Constants.Message.SamlRequest) && queryValues.ContainsKey(Saml2Constants.Message.SamlResponse))
             {
-                var separatorIndex = pair.IndexOf('=');
-                var key = separatorIndex < 0 ? pair : pair.Substring(0, separatorIndex);
-                if (IsBindingParameter(key))
-                {
-                    if (queryValues.ContainsKey(key))
-                    {
-                        throw new Saml2BindingException($"HTTP Query String contains {key} more than once.");
-                    }
-                    queryValues.Add(key, separatorIndex < 0 ? string.Empty : pair.Substring(separatorIndex + 1));
-                }
+                throw new InvalidDataException("Invalid Query String.");
             }
         }
 
