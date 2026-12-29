@@ -237,12 +237,14 @@ namespace ITfoxtec.Identity.Saml2.Tests.Bindings
             {
                 AssertEcdsaSignatureMethod(responseSignature);
             }
+            var spConfig = CreateSpConfiguration(signer, encrypted ? new[] { recipient } : Array.Empty<X509Certificate2>());
+            spConfig.SignatureAlgorithm = Saml2SecurityAlgorithms.EcdsaSha256Signature;
             var decryptedDocument = (XmlDocument)document.CloneNode(true);
             if (encrypted)
             {
                 Assert.Null(decryptedDocument.DocumentElement!["Assertion", SamlNamespace]);
                 using var decryptionKey = recipient.GetRSAPrivateKey()!;
-                new Saml2EncryptedXml(decryptedDocument, decryptionKey).DecryptDocument();
+                new Saml2EncryptedXml(decryptedDocument, decryptionKey, spConfig.DisallowedDecryptionAlgorithms).DecryptDocument();
             }
             var assertion = encrypted
                 ? decryptedDocument.DocumentElement!["EncryptedAssertion", SamlNamespace]!["Assertion", SamlNamespace]!
@@ -255,8 +257,6 @@ namespace ITfoxtec.Identity.Saml2.Tests.Bindings
             {
                 AssertEcdsaSignatureMethod(assertion["Signature", SignedXml.XmlDsigNamespaceUrl]);
             }
-            var spConfig = CreateSpConfiguration(signer, encrypted ? new[] { recipient } : Array.Empty<X509Certificate2>());
-            spConfig.SignatureAlgorithm = Saml2SecurityAlgorithms.EcdsaSha256Signature;
             var response = new Saml2AuthnResponse(spConfig);
 
             new Saml2PostBinding().Unbind(CreatePostRequest(document), response);

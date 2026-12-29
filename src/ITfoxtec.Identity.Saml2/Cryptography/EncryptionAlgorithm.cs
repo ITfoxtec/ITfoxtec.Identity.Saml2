@@ -15,12 +15,12 @@ namespace ITfoxtec.Identity.Saml2.Cryptography
             if (string.IsNullOrWhiteSpace(encryptionAlgorithm)) throw new ArgumentNullException(nameof(encryptionAlgorithm));
 
             // --- Symmetric Block Encryption ---
-            if (encryptionAlgorithm.Equals(Saml2EncryptionAlgorithms.XmlEncAES128Url, StringComparison.InvariantCulture) || 
-                encryptionAlgorithm.Equals(Saml2EncryptionAlgorithms.XmlEncAES192Url, StringComparison.InvariantCulture) ||
-                encryptionAlgorithm.Equals(Saml2EncryptionAlgorithms.XmlEncAES256Url, StringComparison.InvariantCulture) ||
-                encryptionAlgorithm.Equals(Saml2EncryptionAlgorithms.XmlEncAES128GCMUrl, StringComparison.InvariantCulture) ||
-                encryptionAlgorithm.Equals(Saml2EncryptionAlgorithms.XmlEncAES192GCMUrl, StringComparison.InvariantCulture) ||
-                encryptionAlgorithm.Equals(Saml2EncryptionAlgorithms.XmlEncAES256GCMUrl, StringComparison.InvariantCulture))
+            if (encryptionAlgorithm == Saml2EncryptionAlgorithms.XmlEncAES128Url ||
+                encryptionAlgorithm == Saml2EncryptionAlgorithms.XmlEncAES192Url ||
+                encryptionAlgorithm == Saml2EncryptionAlgorithms.XmlEncAES256Url ||
+                encryptionAlgorithm == Saml2EncryptionAlgorithms.XmlEncAES128GCMUrl ||
+                encryptionAlgorithm == Saml2EncryptionAlgorithms.XmlEncAES192GCMUrl ||
+                encryptionAlgorithm == Saml2EncryptionAlgorithms.XmlEncAES256GCMUrl)
             {
                 return;
             }
@@ -33,9 +33,9 @@ namespace ITfoxtec.Identity.Saml2.Cryptography
             if (string.IsNullOrWhiteSpace(keyEncryptionAlgorithm)) throw new ArgumentNullException(nameof(keyEncryptionAlgorithm));
 
             // --- Key Transport ---
-            if (keyEncryptionAlgorithm.Equals(Saml2EncryptionAlgorithms.XmlEncRSA15Url, StringComparison.InvariantCulture) ||
-                keyEncryptionAlgorithm.Equals(Saml2EncryptionAlgorithms.XmlEncRSAOAEPUrl, StringComparison.InvariantCulture) ||
-                keyEncryptionAlgorithm.Equals(Saml2EncryptionAlgorithms.XmlEncRSAOAEP11Url, StringComparison.InvariantCulture))
+            if (keyEncryptionAlgorithm == Saml2EncryptionAlgorithms.XmlEncRSA15Url ||
+                keyEncryptionAlgorithm == Saml2EncryptionAlgorithms.XmlEncRSAOAEPUrl ||
+                keyEncryptionAlgorithm == Saml2EncryptionAlgorithms.XmlEncRSAOAEP11Url)
             {
                 return;
             }

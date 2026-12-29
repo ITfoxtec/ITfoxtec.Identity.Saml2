@@ -66,10 +66,11 @@ namespace ITfoxtec.Identity.Saml2.Compatibility.Tests
         [Theory]
         [InlineData(null)]
         [InlineData(Saml2EncryptionAlgorithms.XmlEncAES256Url)]
+        [InlineData(Saml2EncryptionAlgorithms.XmlEncAES256Url, Saml2EncryptionAlgorithms.XmlEncRSA15Url)]
 #if !NETFRAMEWORK
         [InlineData(Saml2EncryptionAlgorithms.XmlEncAES256GCMUrl)]
 #endif
-        public void SignedPostLoginReturnsExpectedSubjectAndClaims(string? encryptionAlgorithm)
+        public void SignedPostLoginReturnsExpectedSubjectAndClaims(string? encryptionAlgorithm, string? keyEncryptionAlgorithm = null)
         {
             const string issuer = "https://idp.example.test";
             const string audience = "https://sp.example.test";
@@ -86,6 +87,10 @@ namespace ITfoxtec.Identity.Saml2.Compatibility.Tests
             if (encryptionAlgorithm != null)
             {
                 idp.EncryptionAlgorithm = encryptionAlgorithm;
+            }
+            if (keyEncryptionAlgorithm != null)
+            {
+                idp.KeyEncryptionAlgorithm = keyEncryptionAlgorithm;
             }
             var login = new Saml2AuthnResponse(idp)
             {
@@ -110,6 +115,14 @@ namespace ITfoxtec.Identity.Saml2.Compatibility.Tests
             if (encryptionAlgorithm != null)
             {
                 sp.DecryptionCertificates.Add(encryption);
+            }
+            if (keyEncryptionAlgorithm == Saml2EncryptionAlgorithms.XmlEncRSA15Url)
+            {
+                var blocked = new Saml2AuthnResponse(sp);
+                var exception = Assert.Throws<AggregateException>(() => new Saml2PostBinding().Unbind(http, blocked));
+                Assert.IsType<NotSupportedException>(Assert.Single(exception.InnerExceptions));
+                Assert.Null(blocked.ClaimsIdentity);
+                sp.DisallowedDecryptionAlgorithms.Remove(keyEncryptionAlgorithm);
             }
             var received = new Saml2AuthnResponse(sp);
             new Saml2PostBinding().Unbind(http, received);

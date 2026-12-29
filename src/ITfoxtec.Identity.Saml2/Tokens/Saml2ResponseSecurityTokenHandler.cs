@@ -46,7 +46,7 @@ namespace ITfoxtec.Identity.Saml2.Tokens
             handler.SamlSecurityTokenRequirement.NameClaimType = ClaimTypes.NameIdentifier;
 #else
             handler.TokenValidationParameters = configuration;
-            handler.Serializer = new Saml2TokenSerializer(configuration.DecryptionCertificates);
+            handler.Serializer = new Saml2TokenSerializer(configuration.DecryptionCertificates, configuration.DisallowedDecryptionAlgorithms);
 #endif
             return handler;
         }
@@ -58,7 +58,7 @@ namespace ITfoxtec.Identity.Saml2.Tokens
 #endif
         {
             var saml2SecurityToken = token as Saml2SecurityToken;
-            
+
 #if NETFULL
             ValidateConditions(saml2SecurityToken.Assertion.Conditions, SamlSecurityTokenRequirement.ShouldEnforceAudienceRestriction(Configuration.AudienceRestriction.AudienceMode, saml2SecurityToken));
 #else
@@ -105,7 +105,7 @@ namespace ITfoxtec.Identity.Saml2.Tokens
             }
 
             var sessionIndex = (saml2SecurityToken.Assertion.Statements.Where(s => s is Saml2AuthenticationStatement).FirstOrDefault() as Saml2AuthenticationStatement)?.SessionIndex;
-            if(sessionIndex != null)
+            if (sessionIndex != null)
             {
                 saml2Response.SessionIndex = sessionIndex;
                 identity.AddClaim(new Claim(Saml2ClaimTypes.SessionIndex, saml2Response.SessionIndex));

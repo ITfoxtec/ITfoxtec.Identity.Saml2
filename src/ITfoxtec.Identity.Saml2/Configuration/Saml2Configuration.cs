@@ -33,8 +33,15 @@ namespace ITfoxtec.Identity.Saml2
         public string EncryptionAlgorithm { get; set; } = Saml2EncryptionAlgorithms.XmlEncAES256Url;
         public string KeyEncryptionAlgorithm { get; set; } = Saml2EncryptionAlgorithms.XmlEncRSAOAEPUrl;
 
+        /// <summary>
+        /// Data encryption and key transport algorithm URIs to reject when decrypting incoming SAML messages.
+        /// Only RSA PKCS#1 v1.5 key transport is blocked by default.
+        /// An empty or null list permits all supported algorithms. This setting does not affect outgoing encryption.
+        /// </summary>
+        public List<string> DisallowedDecryptionAlgorithms { get; set; } = new List<string> { Saml2EncryptionAlgorithms.XmlEncRSA15Url };
+
         // Optionally set a canonicalization method, default "http://www.w3.org/2001/10/xml-exc-c14n#". E.g, set "http://www.w3.org/2001/10/xml-exc-c14n#WithComments" for Amazon.
-        public string XmlCanonicalizationMethod { get; set; } = SignedXml.XmlDsigExcC14NTransformUrl;        
+        public string XmlCanonicalizationMethod { get; set; } = SignedXml.XmlDsigExcC14NTransformUrl;
 
         /// <summary>
         /// Signature algorithms accepted when validating signatures. If empty, SignatureAlgorithm is used.

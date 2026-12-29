@@ -400,7 +400,7 @@ namespace ITfoxtec.Identity.Saml2
                 {
                     try
                     {
-                        new Saml2EncryptedXml(XmlDocument, decryptionCertificate.GetSamlRSAPrivateKey()).DecryptDocument();
+                        new Saml2EncryptedXml(XmlDocument, decryptionCertificate.GetSamlRSAPrivateKey(), Config.DisallowedDecryptionAlgorithms).DecryptDocument();
                         decryptedAssertionElements = ReadDecryptedAssertions(encryptedAssertionElements);
                         // Stop the loop when the message successfully decrypted.
                         return;

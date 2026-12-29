@@ -12,7 +12,7 @@ Solution `ITfoxtec.Identity.Saml2.sln` ties together three library projects stor
 ## Coding Style & Naming Conventions
 Use 4-space indentation, braces on new lines, and `PascalCase` for public types/members. Local variables and private fields use `camelCase` without a leading underscore (`_`). Keep namespaces explicit (`ITfoxtec.Identity.Saml2.*`) so bindings, cryptography helpers, and MVC extensions remain discoverable. Retain XML doc comments on public APIs; warnings `1591` and `1573` are suppressed only when documentation exists. Prefer guard clauses such as `ArgumentNullException(nameof(config))` and run `dotnet format` (or the equivalent IDE formatter) before submitting work.
 
-Do not add methods, exception handlers, or fallback branches to production code solely to make tests pass. Adapt test doubles and fixtures to the production contract instead.
+Do not add production code used only by tests, including methods, overloads, overrides, exception handlers and fallback branches. Keep test helpers in the test projects and adapt fixtures and test doubles to the production contract. Check indirect calls from frameworks before deciding that an override is unused. Exercise such overrides through the public operation that invokes them.
 
 Prefer constructor injection for service dependencies. Put new enums in their own files. Keep shared parameters in the same relative order across related methods. Use implementation comments to explain non-obvious protocol or compatibility constraints.
 

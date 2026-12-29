@@ -13,10 +13,12 @@ namespace ITfoxtec.Identity.Saml2.Tokens
     internal class Saml2TokenSerializer : Saml2Serializer
     {
         private readonly IEnumerable<X509Certificate2> decryptionCertificates;
+        private readonly IEnumerable<string> disallowedDecryptionAlgorithms;
 
-        public Saml2TokenSerializer(IEnumerable<X509Certificate2> decryptionCertificates) : base() 
+        public Saml2TokenSerializer(IEnumerable<X509Certificate2> decryptionCertificates, IEnumerable<string> disallowedDecryptionAlgorithms)
         {
             this.decryptionCertificates = decryptionCertificates;
+            this.disallowedDecryptionAlgorithms = disallowedDecryptionAlgorithms;
         }
 
         protected override Saml2NameIdentifier ReadEncryptedId(XmlDictionaryReader reader)
@@ -30,8 +32,7 @@ namespace ITfoxtec.Identity.Saml2.Tokens
                 {
                     try
                     {
-                        new Saml2EncryptedXml(xmlDocument, decryptionCertificate.GetSamlRSAPrivateKey()).DecryptDocument();
-                        // Stop the look when the message successfully decrypted.
+                        new Saml2EncryptedXml(xmlDocument, decryptionCertificate.GetSamlRSAPrivateKey(), disallowedDecryptionAlgorithms).DecryptDocument();
                         var decryptedReader = XmlDictionaryReader.CreateDictionaryReader(new XmlNodeReader(xmlDocument.DocumentElement.FirstChild));
                         return ReadNameIdentifier(decryptedReader, null);
                     }
