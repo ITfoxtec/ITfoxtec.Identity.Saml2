@@ -12,7 +12,13 @@ Solution `ITfoxtec.Identity.Saml2.sln` ties together three library projects stor
 ## Coding Style & Naming Conventions
 Use 4-space indentation, braces on new lines, and `PascalCase` for public types/members. Local variables and private fields use `camelCase` without a leading underscore (`_`). Keep namespaces explicit (`ITfoxtec.Identity.Saml2.*`) so bindings, cryptography helpers, and MVC extensions remain discoverable. Retain XML doc comments on public APIs; warnings `1591` and `1573` are suppressed only when documentation exists. Prefer guard clauses such as `ArgumentNullException(nameof(config))` and run `dotnet format` (or the equivalent IDE formatter) before submitting work.
 
-Do not add methods, exception handlers, or fallback branches to production code solely to make tests pass. Adapt test doubles and fixtures to the production contract instead.
+Do not add production code used only by tests, including methods, overloads, overrides, exception handlers and fallback branches. Keep test helpers in the test projects and adapt fixtures and test doubles to the production contract. Check indirect calls from frameworks before deciding that an override is unused. Exercise such overrides through the public operation that invokes them.
+
+Prefer constructor injection for service dependencies. Put new enums in their own files. Keep shared parameters in the same relative order across related methods. Use implementation comments to explain non-obvious protocol or compatibility constraints.
+
+Trace affected callers across the core library and MVC adapters before changing shared code. Make the smallest change that meets the requirement. Preserve public signatures, parameter order, exception behaviour and data accepted by existing consumers unless the fix requires a change.
+
+Reuse existing protocol models, constants and binding helpers. Keep protocol validation in the core library and framework-specific HTTP handling in its adapter. Complete validation before changing session state. Exercise the affected binding through its public API and check the observable outcome of rejection.
 
 ## Testing Guidelines
 Automated coverage lives in `UnitTest/` and should be extended for behavior-changing library changes. Add focused xUnit tests for cryptography, bindings, metadata, validation, and protocol edge cases before relying on sample apps for broader regression checks. Keep the unit test project wired into `ITfoxtec.Identity.Saml2.sln`; use `dotnet test UnitTest/ITfoxtec.Identity.Saml2.Tests/ITfoxtec.Identity.Saml2.Tests.csproj` for the fast unit test pass and run the full solution test when local Visual Studio web targets are available. Follow the existing `Test<Context><Host>` naming pattern for any new runnable sample scenario in `test/`. Capture manual test notes covering IdP metadata, signing certificates, Key Vault references, and RelayState expectations inside the relevant `test/*` README.

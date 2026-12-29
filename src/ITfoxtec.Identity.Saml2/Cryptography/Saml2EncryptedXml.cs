@@ -1,5 +1,7 @@
 ﻿using ITfoxtec.Identity.Saml2.Schemas;
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Security.Cryptography;
 using System.Security.Cryptography.Xml;
 using System.Xml;
@@ -7,7 +9,9 @@ using System.Xml;
 namespace ITfoxtec.Identity.Saml2.Cryptography
 {
     public class Saml2EncryptedXml : EncryptedXml
-    {        
+    {
+        private readonly IEnumerable<string> disallowedDecryptionAlgorithms;
+
         public RSA EncryptionPublicKey { get; set; }
         public RSA EncryptionPrivateKey { get; set; }
 
@@ -26,16 +30,19 @@ namespace ITfoxtec.Identity.Saml2.Cryptography
             EncryptionPublicKey = encryptionPublicKey;
         }
 
-        public Saml2EncryptedXml(XmlDocument document) : base(document)
+        /// <summary>
+        /// Decrypts XML using the specified restrictions on data encryption and key transport.
+        /// </summary>
+        /// <param name="document">The XML document to decrypt.</param>
+        /// <param name="encryptionPrivateKey">The RSA private key used to decrypt the data encryption key.</param>
+        /// <param name="disallowedDecryptionAlgorithms">The algorithm URIs to reject during decryption. An empty or null list permits all supported algorithms.</param>
+        public Saml2EncryptedXml(XmlDocument document, RSA encryptionPrivateKey, IEnumerable<string> disallowedDecryptionAlgorithms) : base(document)
         {
             if (document == null) throw new ArgumentNullException(nameof(document));
-        }
-
-        public Saml2EncryptedXml(XmlDocument document, RSA encryptionPrivateKey) : this(document)
-        {
             if (encryptionPrivateKey == null) throw new ArgumentNullException(nameof(encryptionPrivateKey));
 
             EncryptionPrivateKey = encryptionPrivateKey;
+            this.disallowedDecryptionAlgorithms = disallowedDecryptionAlgorithms;
         }
 
         public virtual XmlElement EncryptAassertion(XmlElement assertionElement, string encryptionMethod = Saml2EncryptionAlgorithms.XmlEncAES256Url, string keyEncryptionMethod = Saml2EncryptionAlgorithms.XmlEncRSAOAEPUrl)
@@ -155,6 +162,20 @@ namespace ITfoxtec.Identity.Saml2.Cryptography
                    encryptionMethod == Saml2EncryptionAlgorithms.XmlEncAES256GCMUrl;
         }
 
+        private void ValidateDecryptionAlgorithm(string algorithm)
+        {
+            if (disallowedDecryptionAlgorithms?.Contains(algorithm, StringComparer.Ordinal) == true)
+            {
+                throw new NotSupportedException($"Disallowed decryption algorithm: {algorithm}");
+            }
+        }
+
+        public override SymmetricAlgorithm GetDecryptionKey(EncryptedData encryptedData, string symmetricAlgorithmUri)
+        {
+            ValidateDecryptionAlgorithm(symmetricAlgorithmUri ?? encryptedData?.EncryptionMethod?.KeyAlgorithm);
+            return base.GetDecryptionKey(encryptedData, symmetricAlgorithmUri);
+        }
+
         public override byte[] GetDecryptionIV(EncryptedData encryptedData, string symmetricAlgorithmUri)
         {
             if (encryptedData is null)
@@ -162,12 +183,10 @@ namespace ITfoxtec.Identity.Saml2.Cryptography
                 throw new ArgumentNullException(nameof(encryptedData));
             }
 
+            var algorithm = symmetricAlgorithmUri ?? encryptedData.EncryptionMethod?.KeyAlgorithm;
+            ValidateDecryptionAlgorithm(algorithm);
 #if !NETFULL
-
-            var aesGcmSymmetricAlgorithmUri = symmetricAlgorithmUri ?? encryptedData.EncryptionMethod?.KeyAlgorithm;
-            if (aesGcmSymmetricAlgorithmUri == Saml2EncryptionAlgorithms.XmlEncAES128GCMUrl ||
-                aesGcmSymmetricAlgorithmUri == Saml2EncryptionAlgorithms.XmlEncAES192GCMUrl ||
-                aesGcmSymmetricAlgorithmUri == Saml2EncryptionAlgorithms.XmlEncAES256GCMUrl)
+            if (IsAesGcmAlgorithm(algorithm))
             {
                 int initBytesSize = 12;
                 byte[] iv = new byte[initBytesSize];
@@ -181,13 +200,18 @@ namespace ITfoxtec.Identity.Saml2.Cryptography
 
         public override byte[] DecryptEncryptedKey(EncryptedKey encryptedKey)
         {
-            if (encryptedKey.EncryptionMethod.KeyAlgorithm == Saml2EncryptionAlgorithms.XmlEncRSAOAEP11Url)
+            if (encryptedKey == null) throw new ArgumentNullException(nameof(encryptedKey));
+
+            var algorithm = encryptedKey.EncryptionMethod?.KeyAlgorithm;
+            EncryptionAlgorithm.ValidateKeyEncryptionAlgorithm(algorithm);
+            ValidateDecryptionAlgorithm(algorithm);
+            if (algorithm == Saml2EncryptionAlgorithms.XmlEncRSAOAEP11Url)
             {
                 return EncryptionPrivateKey.Decrypt(encryptedKey.CipherData.CipherValue, GetEncryptionPadding(encryptedKey));
             }
             else
             {
-                return DecryptKey(encryptedKey.CipherData.CipherValue, EncryptionPrivateKey, (encryptedKey.EncryptionMethod != null) && (encryptedKey.EncryptionMethod.KeyAlgorithm == Saml2EncryptionAlgorithms.XmlEncRSAOAEPUrl));
+                return DecryptKey(encryptedKey.CipherData.CipherValue, EncryptionPrivateKey, algorithm == Saml2EncryptionAlgorithms.XmlEncRSAOAEPUrl);
             }
         }
 

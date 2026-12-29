@@ -85,7 +85,13 @@ namespace ITfoxtec.Identity.Saml2.Tests.Bindings
                 Sign(document.DocumentElement, signer);
             }
 
-            var response = Unbind(document, signer, recipient);
+            var config = CreateSpConfiguration(signer, recipient);
+            if (keyAlgorithm == Saml2EncryptionAlgorithms.XmlEncRSA15Url)
+            {
+                config.DisallowedDecryptionAlgorithms.Remove(Saml2EncryptionAlgorithms.XmlEncRSA15Url);
+            }
+            var response = new Saml2AuthnResponse(config);
+            new Saml2PostBinding().Unbind(CreatePostRequest(document), response);
 
             Assert.Equal(Subject, response.NameId.Value);
             Assert.Equal(Subject, response.ClaimsIdentity.FindFirst(ClaimTypes.Email)?.Value);

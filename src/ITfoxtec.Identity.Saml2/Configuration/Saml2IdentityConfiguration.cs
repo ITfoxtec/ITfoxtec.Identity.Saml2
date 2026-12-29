@@ -29,6 +29,8 @@ namespace ITfoxtec.Identity.Saml2.Configuration
         public X509CertificateValidator CertificateValidator { get; set; }
 
         public IEnumerable<X509Certificate2> DecryptionCertificates { get; set; }
+
+        internal IEnumerable<string> DisallowedDecryptionAlgorithms { get; private set; }
 #endif
 
         public static Saml2IdentityConfiguration GetIdentityConfiguration(Saml2Configuration config)
@@ -77,6 +79,7 @@ namespace ITfoxtec.Identity.Saml2.Configuration
                 RevocationMode = config.RevocationMode,
             };
             configuration.DecryptionCertificates = config.DecryptionCertificates;
+            configuration.DisallowedDecryptionAlgorithms = config.DisallowedDecryptionAlgorithms;
             SetCustomCertificateValidator(configuration, config);
 #endif
 

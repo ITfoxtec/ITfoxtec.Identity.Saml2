@@ -1,11 +1,38 @@
 using ITfoxtec.Identity.Saml2.Configuration;
+using ITfoxtec.Identity.Saml2.Cryptography;
+using ITfoxtec.Identity.Saml2.Schemas;
+using ITfoxtec.Identity.Saml2.Tests.Cryptography;
 using ITfoxtec.Identity.Saml2.Tokens;
 using Microsoft.IdentityModel.Tokens.Saml2;
+using System.Security.Cryptography.X509Certificates;
+using System.Xml;
 
 namespace ITfoxtec.Identity.Saml2.Tests.Tokens
 {
     public class Saml2ResponseSecurityTokenHandlerTests
     {
+        [Fact]
+        public void ReadSaml2Token_EnforcesDecryptionRestrictionsForEncryptedNameId()
+        {
+            using var recipient = TestCertificates.CreateRsa();
+            using var publicKey = recipient.GetRSAPublicKey()!;
+            var nameId = new XmlDocument();
+            nameId.LoadXml("<NameID xmlns='urn:oasis:names:tc:SAML:2.0:assertion'>user@example.test</NameID>");
+            var encrypted = new Saml2EncryptedXml(publicKey).EncryptAassertion(nameId.DocumentElement!);
+            var assertion = CreateAssertion().Replace("<NameID>user@example.test</NameID>", $"<EncryptedID>{encrypted.OuterXml}</EncryptedID>");
+            var config = new Saml2Configuration();
+            config.DecryptionCertificates.Add(recipient);
+            var handler = new Saml2AuthnResponse(config).Saml2SecurityTokenHandler;
+            Assert.Equal("user@example.test", handler.ReadSaml2Token(assertion).Assertion.Subject.NameId.Value);
+
+            config.DisallowedDecryptionAlgorithms.Add(Saml2EncryptionAlgorithms.XmlEncAES256Url);
+            var restrictedHandler = Saml2ResponseSecurityTokenHandler.GetSaml2SecurityTokenHandler(
+                Saml2IdentityConfiguration.GetIdentityConfiguration(config));
+
+            var exception = Assert.Throws<Saml2SecurityTokenReadException>(() => restrictedHandler.ReadSaml2Token(assertion));
+            Assert.IsType<NotSupportedException>(exception.GetBaseException());
+        }
+
         [Theory]
         [InlineData("AuthnContextClassRef")]
         [InlineData("AuthnContextDeclRef")]

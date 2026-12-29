@@ -44,6 +44,19 @@ public class Saml2EncryptedXmlTests
 
         Assert.Equal(Saml2EncryptionAlgorithms.XmlEncAES256Url, config.EncryptionAlgorithm);
         Assert.Equal(Saml2EncryptionAlgorithms.XmlEncRSAOAEPUrl, config.KeyEncryptionAlgorithm);
+        Assert.Equal(Saml2EncryptionAlgorithms.XmlEncRSA15Url, Assert.Single(config.DisallowedDecryptionAlgorithms));
+    }
+
+    [Fact]
+    public void Saml2Configuration_ClearingTheListDoesNotChangeOtherConfigurations()
+    {
+        var config = new Saml2Configuration();
+        var other = new Saml2Configuration();
+
+        config.DisallowedDecryptionAlgorithms.Clear();
+
+        Assert.Empty(config.DisallowedDecryptionAlgorithms);
+        Assert.Equal(Saml2EncryptionAlgorithms.XmlEncRSA15Url, Assert.Single(other.DisallowedDecryptionAlgorithms));
     }
 
     [Fact]
@@ -78,19 +91,106 @@ public class Saml2EncryptedXmlTests
 
     [Theory]
     [MemberData(nameof(SupportedEncryptionCombinations))]
-    public void EncryptAassertion_CanDecryptEncryptedData(string encryptionAlgorithm, string keyEncryptionAlgorithm)
+    public void DecryptDocument_EmptyListAllowsAllSupportedCombinations(string encryptionAlgorithm, string keyEncryptionAlgorithm)
     {
         using var rsa = RSA.Create(2048);
 
         var encryptedData = EncryptAssertion(rsa, encryptionAlgorithm, keyEncryptionAlgorithm);
         var encryptedDocument = CreateEncryptedDocument(encryptedData);
 
-        new Saml2EncryptedXml(encryptedDocument, rsa).DecryptDocument();
+        new Saml2EncryptedXml(encryptedDocument, rsa, Array.Empty<string>()).DecryptDocument();
 
         var assertion = encryptedDocument.DocumentElement?["Assertion", AssertionNamespace];
         Assert.NotNull(assertion);
         Assert.Equal("https://issuer.example.com", assertion!["Issuer", AssertionNamespace]?.InnerText);
         Assert.Equal("subject@example.com", assertion["Subject", AssertionNamespace]?["NameID", AssertionNamespace]?.InnerText);
+    }
+
+    [Fact]
+    public void DecryptDocument_RejectsRsa15WithDefaultConfiguration()
+    {
+        using var rsa = RSA.Create(2048);
+        var config = new Saml2Configuration();
+        var data = EncryptAssertion(rsa, keyEncryptionAlgorithm: Saml2EncryptionAlgorithms.XmlEncRSA15Url);
+        var encryptedXml = new Saml2EncryptedXml(CreateEncryptedDocument(data), rsa, config.DisallowedDecryptionAlgorithms);
+
+        var exception = Assert.Throws<NotSupportedException>(() => encryptedXml.DecryptDocument());
+
+        Assert.Contains(Saml2EncryptionAlgorithms.XmlEncRSA15Url, exception.Message);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void DecryptDocument_RejectsMissingOrEmptyKeyEncryptionAlgorithm(string? algorithm)
+    {
+        using var rsa = RSA.Create(2048);
+        var data = EncryptAssertion(rsa);
+        var method = (XmlElement)data.SelectSingleNode("descendant::enc:EncryptedKey/enc:EncryptionMethod", CreateNamespaceManager(data))!;
+        if (algorithm == null)
+        {
+            method.ParentNode!.RemoveChild(method);
+        }
+        else
+        {
+            method.SetAttribute("Algorithm", algorithm);
+        }
+
+        var encryptedXml = new Saml2EncryptedXml(CreateEncryptedDocument(data), rsa, null);
+        Assert.Throws<ArgumentNullException>("keyEncryptionAlgorithm", () => encryptedXml.DecryptDocument());
+    }
+
+    [Theory]
+    [InlineData("urn:test:unknown-key-transport")]
+    [InlineData(Saml2EncryptionAlgorithms.XmlEncAES256Url)]
+    public void DecryptEncryptedKey_RejectsUnsupportedMethodsWithEmptyList(string algorithm)
+    {
+        using var rsa = RSA.Create(2048);
+        var encryptedXml = new Saml2EncryptedXml(new XmlDocument(), rsa, Array.Empty<string>());
+        var key = new EncryptedKey { EncryptionMethod = new EncryptionMethod(algorithm) };
+
+        Assert.Throws<NotSupportedException>(() => encryptedXml.DecryptEncryptedKey(key));
+    }
+
+    [Theory]
+    [InlineData(EncryptedXml.XmlEncDESUrl)]
+    [InlineData(EncryptedXml.XmlEncTripleDESUrl)]
+    public void Decryption_PreservesFrameworkDataAlgorithmsUnlessExplicitlyBlocked(string algorithm)
+    {
+        using var rsa = RSA.Create(2048);
+        using SymmetricAlgorithm key = algorithm == EncryptedXml.XmlEncDESUrl ? DES.Create() : TripleDES.Create();
+        var assertion = CreateAssertionDocument().DocumentElement!;
+        var data = new EncryptedData
+        {
+            Type = EncryptedXml.XmlEncElementUrl,
+            EncryptionMethod = new EncryptionMethod(algorithm),
+            CipherData = new CipherData(new EncryptedXml().EncryptData(assertion, key, false))
+        };
+        data.KeyInfo.AddClause(new KeyInfoEncryptedKey(new EncryptedKey
+        {
+            EncryptionMethod = new EncryptionMethod(EncryptedXml.XmlEncRSAOAEPUrl),
+            CipherData = new CipherData(EncryptedXml.EncryptKey(key.Key, rsa, true))
+        }));
+        var document = CreateEncryptedDocument(data.GetXml());
+        var restricted = new Saml2EncryptedXml(document, rsa, new[] { algorithm });
+
+        Assert.Throws<NotSupportedException>(() => restricted.DecryptDocument());
+        Assert.Throws<NotSupportedException>(() => restricted.DecryptData(data, key));
+
+        new Saml2EncryptedXml(document, rsa, null).DecryptDocument();
+        Assert.Equal(assertion.OuterXml, document.DocumentElement!["Assertion", AssertionNamespace]!.OuterXml);
+    }
+
+    [Fact]
+    public void DecryptDocument_RejectsUnknownDataAlgorithmWithEmptyList()
+    {
+        using var rsa = RSA.Create(2048);
+        var encryptedData = EncryptAssertion(rsa);
+        encryptedData["EncryptionMethod", EncryptedXml.XmlEncNamespaceUrl]!.SetAttribute("Algorithm", "urn:test:unknown-data-algorithm");
+        var encryptedXml = new Saml2EncryptedXml(CreateEncryptedDocument(encryptedData), rsa, Array.Empty<string>());
+
+        Assert.Throws<CryptographicException>(() => encryptedXml.DecryptDocument());
     }
 
     [Fact]
@@ -108,7 +208,7 @@ public class Saml2EncryptedXmlTests
         mgfElement!.SetAttribute("Algorithm", Saml2EncryptionAlgorithms.XmlEncMGF1SHA1Url);
         var encryptedDocument = CreateEncryptedDocument(encryptedData);
 
-        var exception = Assert.Throws<NotSupportedException>(() => new Saml2EncryptedXml(encryptedDocument, rsa).DecryptDocument());
+        var exception = Assert.Throws<NotSupportedException>(() => new Saml2EncryptedXml(encryptedDocument, rsa, null).DecryptDocument());
 
         Assert.Contains("Unsupported RSA-OAEP MGF method", exception.Message);
     }
