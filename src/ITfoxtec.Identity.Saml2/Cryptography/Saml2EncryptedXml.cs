@@ -15,6 +15,8 @@ namespace ITfoxtec.Identity.Saml2.Cryptography
         public RSA EncryptionPublicKey { get; set; }
         public RSA EncryptionPrivateKey { get; set; }
 
+        private readonly XmlDocument document;
+
 #if !NETFULL
         static Saml2EncryptedXml()
         {
@@ -40,9 +42,11 @@ namespace ITfoxtec.Identity.Saml2.Cryptography
         {
             if (document == null) throw new ArgumentNullException(nameof(document));
             if (encryptionPrivateKey == null) throw new ArgumentNullException(nameof(encryptionPrivateKey));
-
+            
             EncryptionPrivateKey = encryptionPrivateKey;
             this.disallowedDecryptionAlgorithms = disallowedDecryptionAlgorithms;
+            
+            this.document = document;
         }
 
         public virtual XmlElement EncryptAassertion(XmlElement assertionElement, string encryptionMethod = Saml2EncryptionAlgorithms.XmlEncAES256Url, string keyEncryptionMethod = Saml2EncryptionAlgorithms.XmlEncRSAOAEPUrl)
@@ -170,12 +174,112 @@ namespace ITfoxtec.Identity.Saml2.Cryptography
             }
         }
 
+        /// <summary>
+        /// Validates the data encryption algorithm and adds support for an EncryptedData that references its key by KeyName,
+        /// with one EncryptedKey per recipient certificate carrying that name as CarriedKeyName (e.g. an IdP encrypting for both
+        /// the current and the new certificate during a rollover). The base implementation only matches an EncryptedKey whose
+        /// Recipient equals EncryptedXml.Recipient and always takes the first match. When the base implementation can't resolve
+        /// the key, the first EncryptedKey with the CarriedKeyName that can be decrypted with the EncryptionPrivateKey is used.
+        /// </summary>
         public override SymmetricAlgorithm GetDecryptionKey(EncryptedData encryptedData, string symmetricAlgorithmUri)
         {
-            ValidateDecryptionAlgorithm(symmetricAlgorithmUri ?? encryptedData?.EncryptionMethod?.KeyAlgorithm);
-            return base.GetDecryptionKey(encryptedData, symmetricAlgorithmUri);
+            if (encryptedData == null) throw new ArgumentNullException(nameof(encryptedData));
+
+            var algorithmUri = symmetricAlgorithmUri ?? encryptedData.EncryptionMethod?.KeyAlgorithm;
+            ValidateDecryptionAlgorithm(algorithmUri);
+
+            var keyName = GetKeyNameReference(encryptedData.KeyInfo);
+            if (keyName == null || EncryptionPrivateKey == null || document == null)
+            {
+                return base.GetDecryptionKey(encryptedData, symmetricAlgorithmUri);
+            }
+
+            try
+            {
+                var symmetricAlgorithm = base.GetDecryptionKey(encryptedData, symmetricAlgorithmUri);
+                if (symmetricAlgorithm != null)
+                {
+                    return symmetricAlgorithm;
+                }
+            }
+            catch (Exception e) when (e is CryptographicException || e is NotSupportedException)
+            {
+                // The base implementation picked an EncryptedKey that isn't encrypted for the EncryptionPrivateKey,
+                // or that uses a disallowed or unsupported key encryption algorithm.
+            }
+
+            var key = DecryptCarriedKey(keyName);
+            if (key == null)
+            {
+                return null;
+            }
+
+            if (algorithmUri == null)
+            {
+                throw new CryptographicException("Missing encryption method on EncryptedData.");
+            }
+            var carriedSymmetricAlgorithm = CryptoConfig.CreateFromName(algorithmUri) as SymmetricAlgorithm;
+            if (carriedSymmetricAlgorithm == null)
+            {
+                throw new CryptographicException($"Unsupported data encryption algorithm: {algorithmUri}");
+            }
+            carriedSymmetricAlgorithm.Key = key;
+            return carriedSymmetricAlgorithm;
         }
 
+        private static string GetKeyNameReference(KeyInfo keyInfo)
+        {
+            if (keyInfo == null)
+            {
+                return null;
+            }
+
+            foreach (var clause in keyInfo)
+            {
+                if (clause is KeyInfoName keyInfoName)
+                {
+                    return keyInfoName.Value;
+                }
+                if (clause is KeyInfoRetrievalMethod || clause is KeyInfoEncryptedKey)
+                {
+                    return null;
+                }
+            }
+            return null;
+        }
+
+        private byte[] DecryptCarriedKey(string keyName)
+        {
+            var nsm = new XmlNamespaceManager(document.NameTable);
+            nsm.AddNamespace("enc", XmlEncNamespaceUrl);
+            var encryptedKeyElements = document.SelectNodes("//enc:EncryptedKey", nsm);
+            if (encryptedKeyElements == null)
+            {
+                return null;
+            }
+
+            foreach (XmlNode encryptedKeyNode in encryptedKeyElements)
+            {
+                var encryptedKey = new EncryptedKey();
+                encryptedKey.LoadXml((XmlElement)encryptedKeyNode);
+                if (encryptedKey.CarriedKeyName != keyName)
+                {
+                    continue;
+                }
+
+                try
+                {
+                    return DecryptEncryptedKey(encryptedKey);
+                }
+                catch (Exception e) when (e is CryptographicException || e is NotSupportedException)
+                {
+                    // Not encrypted for the EncryptionPrivateKey, or a disallowed or unsupported key encryption algorithm,
+                    // try the next EncryptedKey.
+                }
+            }
+            return null;
+        }
+        
         public override byte[] GetDecryptionIV(EncryptedData encryptedData, string symmetricAlgorithmUri)
         {
             if (encryptedData is null)
